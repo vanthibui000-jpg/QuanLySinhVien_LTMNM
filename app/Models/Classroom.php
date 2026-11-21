@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Classroom extends Model
+{
+    // Khai báo tên bảng lớp học trong MySQL
+    protected $table = 'lop_hoc';
+
+    // Các cột cho phép thêm và cập nhật hàng loạt
+    protected $fillable = [
+        'class_code',
+        'name',
+    ];
+
+    /**
+     * Quan hệ 1-N: Một lớp học (Classroom) có nhiều sinh viên (Student).
+     * Khóa ngoại trên bảng sinh_vien là class_id.
+     */
+    public function students(): HasMany
+    {
+        return $this->hasMany(Student::class, 'class_id', 'id');
+    }
+}

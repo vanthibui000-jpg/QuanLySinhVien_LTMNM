@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Classroom;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+
+class StudentController extends Controller
+{
+    /**
+     * 1. Hiển thị danh sách sinh viên kèm thông tin tài khoản và lớp học.
+     */
+    public function index(Request $request)
+    {
+        $classrooms = Classroom::orderBy('class_code')->get();
+
+        $query = Student::with(['user', 'classroom'])
+            ->withCount(['courseRegistrations', 'attendances'])
+            ->orderBy('id', 'desc');
+
+        // Lọc theo lớp học nếu có chọn
+        if ($request->filled('class_id')) {
+            $query->where('class_id', $request->integer('class_id'));
+        }
+
+        // Tìm kiếm theo mã sinh viên hoặc họ tên/email
+        if ($request->filled('keyword')) {
+            $keyword = trim($request->input('keyword'));
+            $query->where(function ($q) use ($keyword) {
+                $q->where('student_code', 'like', "%{$keyword}%")
+                    ->orWhereHas('user', function ($userQuery) use ($keyword) {
+                        $userQuery->where('name', 'like', "%{$keyword}%")
+                            ->orWhere('email', 'like', "%{$keyword}%");
+                    });
+            });
+        }
+
+        $students = $query->paginate(10)->withQueryString();
+
+        return view('students.index', compact('students', 'classrooms'));
+    }
+
+    /**
+     * 2. Mở form thêm mới sinh viên.
+     */
+    public function create()
+    {
+        $classrooms = Classroom::orderBy('class_code')->get();
+
+        return view('students.form', [
+            'student' => new Student(),
+            'classrooms' => $classrooms,
+        ]);
+    }
+
+    /**
+     * 3. Lưu sinh viên mới và tài khoản đăng nhập vào Database.
+     */
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'student_code' => [
+                'required',
+                'string',
+                'max:30',
+                'unique:sinh_vien,student_code',
+            ],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                'unique:tai_khoan,email',
+            ],
+            'password' => ['required', 'string', 'min:6'],
+            'class_id' => ['required', 'exists:lop_hoc,id'],
+            'dob' => ['nullable', 'date'],
+            'phone' => ['nullable', 'string', 'max:20'],
+        ], [
+            'student_code.required' => 'Vui lòng nhập mã sinh viên.',
+            'student_code.max' => 'Mã sinh viên không được vượt quá 30 ký tự.',
+            'student_code.unique' => 'Mã sinh viên này đã tồn tại.',
+            'name.required' => 'Vui lòng nhập họ và tên sinh viên.',
+            'email.required' => 'Vui lòng nhập địa chỉ email đăng nhập.',
+            'email.email' => 'Địa chỉ email không đúng định dạng.',
+            'email.unique' => 'Email này đã được sử dụng cho tài khoản khác.',
+            'password.required' => 'Vui lòng nhập mật khẩu khởi tạo.',
+            'password.min' => 'Mật khẩu phải có ít nhất 6 ký tự.',
+            'class_id.required' => 'Vui lòng chọn lớp học.',
+            'class_id.exists' => 'Lớp học đã chọn không hợp lệ.',
+            'dob.date' => 'Ngày sinh không đúng định dạng.',
+            'phone.max' => 'Số điện thoại không được vượt quá 20 ký tự.',
+        ]);
+
+        // Sử dụng Transaction để đảm bảo tạo đồng bộ cả Tài khoản (tai_khoan) và Sinh viên (sinh_vien)
+        DB::transaction(function () use ($data) {
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => Hash::make($data['password']),
+                'role' => 'student',
+            ]);
+
+            $user->student()->create([
+                'class_id' => $data['class_id'],
+                'student_code' => $data['student_code'],
+                'dob' => $data['dob'] ?? null,
+                'phone' => $data['phone'] ?? null,
+            ]);
+        });
+
+        return redirect()->route('students.index')
+            ->with('success', 'Thêm sinh viên và tài khoản thành công!');
+    }
+
+    /**
+     * 4. Mở form chỉnh sửa thông tin sinh viên.
+     */
+    public function edit(Student $student)
+    {
+        $student->load('user');
+        $classrooms = Classroom::orderBy('class_code')->get();
+
+        return view('students.form', compact('student', 'classrooms'));
+    }
+
+    /**
+     * 5. Cập nhật hồ sơ sinh viên và tài khoản liên kết.
+     */
+    public function update(Request $request, Student $student)
+    {
+        $data = $request->validate([
+            'student_code' => [
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('sinh_vien', 'student_code')->ignore($student->id),
+            ],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('tai_khoan', 'email')->ignore($student->user_id),
+            ],
+            'password' => ['nullable', 'string', 'min:6'],
+            'class_id' => ['required', 'exists:lop_hoc,id'],
+            'dob' => ['nullable', 'date'],
+            'phone' => ['nullable', 'string', 'max:20'],
+        ], [
+            'student_code.required' => 'Vui lòng nhập mã sinh viên.',
+            'student_code.max' => 'Mã sinh viên không được vượt quá 30 ký tự.',
+            'student_code.unique' => 'Mã sinh viên này đã tồn tại.',
+            'name.required' => 'Vui lòng nhập họ và tên sinh viên.',
+            'email.required' => 'Vui lòng nhập địa chỉ email đăng nhập.',
+            'email.email' => 'Địa chỉ email không đúng định dạng.',
+            'email.unique' => 'Email này đã được sử dụng cho tài khoản khác.',
+            'password.min' => 'Mật khẩu mới phải có ít nhất 6 ký tự.',
+            'class_id.required' => 'Vui lòng chọn lớp học.',
+            'class_id.exists' => 'Lớp học đã chọn không hợp lệ.',
+            'dob.date' => 'Ngày sinh không đúng định dạng.',
+            'phone.max' => 'Số điện thoại không được vượt quá 20 ký tự.',
+        ]);
+
+        DB::transaction(function () use ($data, $student) {
+            $userData = [
+                'name' => $data['name'],
+                'email' => $data['email'],
+            ];
+
+            // Chỉ cập nhật mật khẩu nếu Admin có nhập mật khẩu mới
+            if (!empty($data['password'])) {
+                $userData['password'] = Hash::make($data['password']);
+            }
+
+            $student->user->update($userData);
+
+            $student->update([
+                'class_id' => $data['class_id'],
+                'student_code' => $data['student_code'],
+                'dob' => $data['dob'] ?? null,
+                'phone' => $data['phone'] ?? null,
+            ]);
+        });
+
+        return redirect()->route('students.index')
+            ->with('success', 'Cập nhật thông tin sinh viên thành công!');
+    }
+
+    /**
+     * 6. Xóa sinh viên và tài khoản đăng nhập liên kết.
+     */
+    public function destroy(Student $student)
+    {
+        // Kiểm tra xem sinh viên đã có đăng ký môn học hoặc điểm danh chưa
+        if ($student->courseRegistrations()->exists() || $student->attendances()->exists()) {
+            return back()->withErrors([
+                'delete' => 'Không thể xóa sinh viên này vì đã có dữ liệu đăng ký môn học hoặc điểm danh.',
+            ]);
+        }
+
+        DB::transaction(function () use ($student) {
+            $user = $student->user;
+            // Xóa hồ sơ sinh viên và tài khoản đăng nhập
+            $student->delete();
+            if ($user) {
+                $user->delete();
+            }
+        });
+
+        return redirect()->route('students.index')
+            ->with('success', 'Xóa sinh viên thành công!');
+    }
+}
