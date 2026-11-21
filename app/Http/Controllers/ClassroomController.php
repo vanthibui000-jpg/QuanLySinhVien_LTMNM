@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Classroom;
+use App\Models\Department;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -13,7 +14,9 @@ class ClassroomController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Classroom::with(['students.user'])
+        $departments = Department::orderBy('department_code')->get();
+
+        $query = Classroom::with(['students.user', 'department'])
             ->withCount('students')
             ->orderBy('id', 'desc');
 
@@ -25,9 +28,14 @@ class ClassroomController extends Controller
             });
         }
 
+        // Lọc theo khoa
+        if ($request->filled('department_id')) {
+            $query->where('department_id', $request->integer('department_id'));
+        }
+
         $classrooms = $query->paginate(10)->withQueryString();
 
-        return view('classrooms.index', compact('classrooms'));
+        return view('classrooms.index', compact('classrooms', 'departments'));
     }
 
     /**
@@ -37,6 +45,7 @@ class ClassroomController extends Controller
     {
         return view('classrooms.form', [
             'classroom' => new Classroom(),
+            'departments' => Department::orderBy('department_code')->get(),
         ]);
     }
 
@@ -53,7 +62,9 @@ class ClassroomController extends Controller
                 'unique:lop_hoc,class_code',
             ],
             'name' => ['required', 'string', 'max:255'],
+            'department_id' => ['nullable', 'exists:khoa,id'],
         ], [
+            'department_id.exists' => 'Khoa đã chọn không hợp lệ.',
             'class_code.required' => 'Vui lòng nhập mã lớp học.',
             'class_code.max' => 'Mã lớp học không được vượt quá 30 ký tự.',
             'class_code.unique' => 'Mã lớp học này đã tồn tại trong hệ thống.',
@@ -72,7 +83,9 @@ class ClassroomController extends Controller
      */
     public function edit(Classroom $classroom)
     {
-        return view('classrooms.form', compact('classroom'));
+        $departments = Department::orderBy('department_code')->get();
+
+        return view('classrooms.form', compact('classroom', 'departments'));
     }
 
     /**
@@ -88,7 +101,9 @@ class ClassroomController extends Controller
                 Rule::unique('lop_hoc', 'class_code')->ignore($classroom->id),
             ],
             'name' => ['required', 'string', 'max:255'],
+            'department_id' => ['nullable', 'exists:khoa,id'],
         ], [
+            'department_id.exists' => 'Khoa đã chọn không hợp lệ.',
             'class_code.required' => 'Vui lòng nhập mã lớp học.',
             'class_code.max' => 'Mã lớp học không được vượt quá 30 ký tự.',
             'class_code.unique' => 'Mã lớp học này đã tồn tại trong hệ thống.',

@@ -11,9 +11,9 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h4 class="fw-bold text-dark mb-1">Đăng ký Học phần Trực tuyến</h4>
-        <div class="text-muted small">
-            Sinh viên: <strong>{{ $student->user?->name }}</strong> ({{ $student->student_code }})
-            &bull; Lớp: <strong>{{ $student->classroom?->class_code }}</strong>
+        <div class="text-muted small d-flex flex-wrap column-gap-3">
+            <span>Sinh viên: <strong>{{ $student->user?->name }}</strong> ({{ $student->student_code }})</span>
+            <span>Lớp: <strong>{{ $student->classroom?->class_code }}</strong></span>
         </div>
     </div>
     <div>
@@ -57,14 +57,13 @@
 
             <div class="col-md-3">
                 <label for="semester" class="form-label fw-semibold small">Học kỳ <span class="text-danger">*</span></label>
-                <input type="text"
-                       id="semester"
-                       name="semester"
-                       class="form-control"
-                       value="{{ old('semester', 'HK1-2026') }}"
-                       placeholder="VD: HK1-2026"
-                       maxlength="30"
-                       required>
+                <select id="semester" name="semester" class="form-select" required>
+                    @forelse($openSemesters as $sem)
+                        <option value="{{ $sem->code }}" @selected(old('semester') === $sem->code)>{{ $sem->code }} - {{ $sem->name }}</option>
+                    @empty
+                        <option value="">-- Hiện không có học kỳ mở đăng ký --</option>
+                    @endforelse
+                </select>
             </div>
 
             <div class="col-md-3 d-grid">
@@ -110,7 +109,7 @@
                             {{ $reg->created_at ? $reg->created_at->format('d/m/Y H:i') : '-' }}
                         </td>
                         <td class="text-end">
-                            @if($reg->status === 'pending')
+                            @if($reg->status === 'pending' && $reg->semesterInfo?->is_registration_open)
                                 <button type="button"
                                         class="btn btn-sm btn-outline-danger btn-delete-confirm"
                                         data-bs-toggle="modal"
@@ -121,7 +120,7 @@
                                 </button>
                             @else
                                 <span class="badge bg-light text-secondary border">
-                                    <i class="bi bi-lock-fill me-1"></i>Đã chốt
+                                    <i class="bi bi-lock-fill me-1"></i>{{ $reg->status === 'pending' ? 'HK đã khóa' : 'Đã chốt' }}
                                 </span>
                             @endif
                         </td>

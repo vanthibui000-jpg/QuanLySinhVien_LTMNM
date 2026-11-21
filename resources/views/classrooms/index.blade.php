@@ -31,7 +31,7 @@
 <!-- Thanh tìm kiếm lớp học -->
 <div class="uni-card p-3 mb-4">
     <form method="GET" action="{{ route('classrooms.index') }}" class="row g-2 align-items-center">
-        <div class="col-md-8 col-lg-9">
+        <div class="col-md-5 col-lg-6">
             <div class="input-group">
                 <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
                 <input type="text"
@@ -40,6 +40,14 @@
                        value="{{ request('keyword') }}"
                        placeholder="Tìm theo mã lớp hoặc tên lớp học...">
             </div>
+        </div>
+        <div class="col-md-3">
+            <select name="department_id" class="form-select">
+                <option value="">-- Tất cả khoa --</option>
+                @foreach($departments as $dept)
+                    <option value="{{ $dept->id }}" @selected(request('department_id') == $dept->id)>{{ $dept->department_code }} - {{ $dept->name }}</option>
+                @endforeach
+            </select>
         </div>
         <div class="col-md-4 col-lg-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary flex-grow-1">
@@ -59,6 +67,7 @@
                     <th style="width: 70px;">ID</th>
                     <th style="width: 170px;">Mã lớp</th>
                     <th>Tên lớp học</th>
+                    <th style="width: 200px;">Khoa</th>
                     <th style="width: 170px;" class="text-center">Số lượng sinh viên</th>
                     <th style="width: 240px;" class="text-end">Thao tác</th>
                 </tr>
@@ -69,6 +78,7 @@
                         <td class="text-muted">#{{ $classroom->id }}</td>
                         <td><span class="code-badge">{{ $classroom->class_code }}</span></td>
                         <td class="fw-semibold text-dark">{{ $classroom->name }}</td>
+                        <td class="small">{{ $classroom->department?->name ?? '-' }}</td>
                         <td class="text-center">
                             <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-3 py-1">
                                 <i class="bi bi-people-fill me-1"></i>{{ $classroom->students_count }} sinh viên
@@ -96,7 +106,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5">
+                        <td colspan="6">
                             <x-empty-state
                                 icon="bi-building-slash"
                                 title="Chưa có dữ liệu lớp học"
@@ -127,7 +137,7 @@
                         <h6 class="modal-title fw-bold mb-0">
                             <i class="bi bi-people-fill text-primary me-2"></i>Danh sách Sinh viên lớp {{ $classroom->class_code }}
                         </h6>
-                        <small class="text-muted">{{ $classroom->name }} &bull; Sĩ số: {{ $classroom->students_count }} SV</small>
+                        <small class="text-muted">{{ $classroom->name }}, sĩ số {{ $classroom->students_count }} SV</small>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>

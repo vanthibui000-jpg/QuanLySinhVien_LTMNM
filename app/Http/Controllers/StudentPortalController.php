@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Announcement;
+use App\Models\Attendance;
+use App\Models\Grade;
 use App\Models\Subject;
+use App\Support\ExcelExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +25,7 @@ class StudentPortalController extends Controller
             'student.classroom',
             'student.courseRegistrations.subject',
             'student.attendances.subject',
+            'student.grades.subject',
         ]);
 
         $student = $user->student;
@@ -44,9 +49,15 @@ class StudentPortalController extends Controller
             'late_count' => $lateCount,
             'absent_count' => $absentCount,
             'attendance_rate' => $attendanceRate,
-        ];
+        ] + Grade::summarize($student ? $student->grades : []);
 
-        return view('student.dashboard', compact('user', 'student', 'stats'));
+        // 3 thông báo mới nhất (ghim lên đầu)
+        $announcements = Announcement::latestFirst()->take(3)->get();
+
+        // Các môn sinh viên đã vắng quá ngưỡng cho phép
+        $absenceWarnings = $student ? Attendance::absenceWarnings($student->id) : collect();
+
+        return view('student.dashboard', compact('user', 'student', 'stats', 'announcements', 'absenceWarnings'));
     }
 
     /**
@@ -127,6 +138,100 @@ class StudentPortalController extends Controller
 
         $attendances = $query->get();
 
-        return view('student.attendances', compact('student', 'subjects', 'attendances'));
+        $absenceWarnings = Attendance::absenceWarnings($student->id);
+
+        return view('student.attendances', compact('student', 'subjects', 'attendances', 'absenceWarnings'));
+    }
+
+    /**
+     * 4. Trang xem bảng điểm của Sinh viên đang đăng nhập, kèm GPA hệ 4 và hệ 10.
+     */
+    public function grades(Request $request)
+    {
+        $student = Auth::user()->student;
+
+        if (!$student) {
+            return redirect()->route('student.dashboard')->withErrors([
+                'profile' => 'Tài khoản của bạn chưa có hồ sơ sinh viên.',
+            ]);
+        }
+
+        $student->load(['user', 'classroom']);
+
+        $allGrades = $student->grades()
+            ->with('subject')
+            ->orderBy('semester', 'desc')
+            ->get();
+
+        $semesters = $allGrades->pluck('semester')->unique()->values();
+
+        $grades = $request->filled('semester')
+            ? $allGrades->where('semester', $request->input('semester'))
+            : $allGrades;
+
+        // GPA, tín chỉ tích lũy, số môn không đạt (công thức dùng chung trong Grade::summarize)
+        $stats = Grade::summarize($grades);
+
+        return view('student.grades', compact('student', 'grades', 'semesters', 'stats'));
+    }
+
+    /**
+     * Xuất bảng điểm cá nhân của sinh viên đang đăng nhập ra Excel (lọc theo học kỳ nếu có).
+     */
+    public function exportGrades(Request $request)
+    {
+        $student = Auth::user()->student;
+        abort_unless($student, 403, 'Không tìm thấy hồ sơ sinh viên.');
+        $student->load(['user', 'classroom']);
+
+        $grades = $student->grades()->with('subject')
+            ->when($request->filled('semester'), fn ($q) => $q->where('semester', $request->input('semester')))
+            ->orderBy('semester', 'desc')
+            ->get();
+
+        $stats = Grade::summarize($grades);
+
+        $rows = $grades->values()->map(fn (Grade $g, $i) => [
+            $i + 1,
+            $g->semester,
+            $g->subject?->subject_code,
+            $g->subject?->name,
+            $g->subject?->credits,
+            $g->attendance_score,
+            $g->midterm_score,
+            $g->final_score,
+            $g->total_score,
+            $g->letter_grade,
+            $g->grade_point,
+            $g->is_passed === null ? 'Chưa đủ điểm' : ($g->is_passed ? 'Đạt' : 'Không đạt'),
+        ]);
+
+        return ExcelExporter::download(
+            'BangDiem_' . $student->student_code,
+            'Bảng điểm cá nhân',
+            ['STT', 'Học kỳ', 'Mã môn', 'Tên môn học', 'TC', 'Chuyên cần', 'Giữa kỳ', 'Cuối kỳ', 'Tổng kết', 'Điểm chữ', 'Hệ 4', 'Kết quả'],
+            $rows,
+            [
+                "Sinh viên: {$student->user?->name} · Mã SV: {$student->student_code} · Lớp: " . ($student->classroom?->class_code ?? '-'),
+                'Học kỳ: ' . ($request->input('semester') ?: 'tất cả'),
+            ],
+            [
+                'GPA (hệ 4)' => $stats['gpa4'],
+                'Điểm trung bình (hệ 10)' => $stats['gpa10'],
+                'Số tín chỉ tích lũy' => $stats['passed_credits'],
+                'Số môn không đạt' => $stats['failed_count'],
+            ],
+            [5, 6, 7, 8, 10]
+        );
+    }
+
+    /**
+     * 5. Trang xem toàn bộ thông báo.
+     */
+    public function announcements()
+    {
+        $announcements = Announcement::with('author')->latestFirst()->paginate(10);
+
+        return view('student.announcements', compact('announcements'));
     }
 }

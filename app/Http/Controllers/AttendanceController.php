@@ -52,7 +52,10 @@ class AttendanceController extends Controller
 
         $attendances = $query->paginate(10)->withQueryString();
 
-        return view('attendances.index', compact('attendances', 'subjects', 'summaryStats'));
+        // Sinh viên vắng quá ngưỡng (theo môn đang lọc, nếu có)
+        $absenceWarnings = Attendance::absenceWarnings(null, $request->integer('subject_id') ?: null);
+
+        return view('attendances.index', compact('attendances', 'subjects', 'summaryStats', 'absenceWarnings'));
     }
 
     /**
@@ -66,6 +69,7 @@ class AttendanceController extends Controller
 
         $students = collect();
         $existingAttendances = collect();
+        $absenceWarnings = collect();
 
         if ($selectedSubjectId) {
             // Ưu tiên lấy danh sách sinh viên đã được duyệt đăng ký môn học này
@@ -86,6 +90,10 @@ class AttendanceController extends Controller
             $existingAttendances = Attendance::where('subject_id', $selectedSubjectId)
                 ->whereDate('date', $selectedDate)
                 ->pluck('status', 'student_id');
+
+            // Sinh viên đã vắng quá ngưỡng ở môn này (key theo student_id)
+            $absenceWarnings = Attendance::absenceWarnings(null, $selectedSubjectId)
+                ->keyBy(fn ($w) => $w->student?->id);
         }
 
         return view('attendances.take', compact(
@@ -93,7 +101,8 @@ class AttendanceController extends Controller
             'selectedSubjectId',
             'selectedDate',
             'students',
-            'existingAttendances'
+            'existingAttendances',
+            'absenceWarnings'
         ));
     }
 

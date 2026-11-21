@@ -2,7 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Models\Announcement;
 use App\Models\Classroom;
+use App\Models\Department;
+use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
@@ -21,6 +24,17 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // 0. Tạo khoa mẫu
+        $department = Department::firstOrCreate(
+            ['department_code' => 'CNTT'],
+            ['name' => 'Khoa Công nghệ thông tin']
+        );
+
+        Department::firstOrCreate(
+            ['department_code' => 'KT'],
+            ['name' => 'Khoa Kinh tế']
+        );
+
         // 1. Tạo lớp học mẫu trước khi tạo hồ sơ sinh viên
         $classroom = Classroom::firstOrCreate(
             ['class_code' => 'CNTT01'],
@@ -29,8 +43,34 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        // Gắn lớp mẫu vào khoa CNTT nếu chưa có khoa
+        if (!$classroom->department_id) {
+            $classroom->update(['department_id' => $department->id]);
+        }
+
+        // 1b. Tạo học kỳ mẫu
+        Semester::firstOrCreate(
+            ['code' => 'HK1-2026'],
+            [
+                'name' => 'Học kỳ 1 năm học 2026-2027',
+                'start_date' => '2026-09-01',
+                'end_date' => '2027-01-15',
+                'is_registration_open' => true,
+            ]
+        );
+
+        Semester::firstOrCreate(
+            ['code' => 'HK2-2026'],
+            [
+                'name' => 'Học kỳ 2 năm học 2026-2027',
+                'start_date' => '2027-02-15',
+                'end_date' => '2027-06-30',
+                'is_registration_open' => false,
+            ]
+        );
+
         // 2. Tạo tài khoản Admin (Không tạo hồ sơ sinh viên cho Admin)
-        User::firstOrCreate(
+        $admin = User::firstOrCreate(
             ['email' => 'admin@gmail.com'],
             [
                 'name' => 'Quản trị viên',
@@ -74,6 +114,17 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Cơ sở dữ liệu',
                 'credits' => 3,
+            ]
+        );
+    
+        // 6. Tạo thông báo mẫu
+        Announcement::firstOrCreate(
+            ['title' => 'Mở đăng ký môn học HK1-2026'],
+            [
+                'user_id' => $admin->id,
+                'content' => "Nhà trường thông báo mở đăng ký môn học học kỳ 1 năm học 2026-2027.
+Sinh viên vào mục Đăng ký môn học để chọn học phần và chờ phê duyệt.",
+                'is_pinned' => true,
             ]
         );
     }

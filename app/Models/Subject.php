@@ -46,4 +46,13 @@ class Subject extends Model
     {
         return $this->hasMany(Attendance::class, 'subject_id', 'id');
     }
+
+    /**
+     * Quan hệ 1-N: Một môn học có nhiều bản ghi điểm (Grade).
+     * Khóa ngoại trên bảng diem: subject_id.
+     */
+    public function grades(): HasMany
+    {
+        return $this->hasMany(Grade::class, 'subject_id', 'id');
+    }
 }

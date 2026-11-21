@@ -89,7 +89,14 @@
                             <tr>
                                 <td class="text-muted">{{ $index + 1 }}</td>
                                 <td><span class="code-badge">{{ $student->student_code }}</span></td>
-                                <td class="fw-semibold text-dark">{{ $student->user?->name }}</td>
+                                <td class="fw-semibold text-dark">
+                                    {{ $student->user?->name }}
+                                    @if($w = $absenceWarnings[$student->id] ?? null)
+                                        <span class="status-badge status-absent ms-1" title="Vắng {{ $w->absent }}/{{ $w->total }} buổi">
+                                            <i class="bi bi-exclamation-triangle-fill"></i> Vắng {{ $w->rate }}%
+                                        </span>
+                                    @endif
+                                </td>
                                 <td>
                                     <span class="badge bg-light text-dark border">{{ $student->classroom?->class_code ?? '-' }}</span>
                                 </td>

@@ -54,6 +54,18 @@
                         <div class="form-text">Mã định danh duy nhất cho lớp biên chế (tối đa 30 ký tự).</div>
                     </div>
 
+                    <div class="mb-3">
+                        <label for="department_id" class="form-label fw-semibold small">Thuộc khoa</label>
+                        <select id="department_id" name="department_id" class="form-select @error('department_id') is-invalid @enderror">
+                            <option value="">-- Chưa chọn khoa --</option>
+                            @foreach($departments as $dept)
+                                <option value="{{ $dept->id }}" @selected(old('department_id', $classroom->department_id) == $dept->id)>
+                                    {{ $dept->department_code }} - {{ $dept->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
                     <div class="mb-4">
                         <label for="name" class="form-label fw-semibold small">Tên lớp học <span class="text-danger">*</span></label>
                         <input type="text"

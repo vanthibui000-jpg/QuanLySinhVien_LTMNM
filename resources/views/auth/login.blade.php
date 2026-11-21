@@ -1,103 +1,199 @@
 @extends('layouts.app')
 
-@section('title', 'Đăng nhập Cổng Đào tạo')
+@section('title', 'Đăng nhập')
 
 @section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-10 col-lg-8 col-xl-7">
-            <div class="uni-card overflow-hidden shadow">
-                <div class="row g-0">
-                    <!-- Cột giới thiệu bên trái -->
-                    <div class="col-md-5 d-none d-md-flex flex-column justify-content-between p-4 text-white" style="background-color: var(--uni-navy-900);">
-                        <div>
-                            <div class="d-flex align-items-center gap-2 mb-4">
-                                <div class="sidebar-brand-icon">
-                                    <i class="bi bi-mortarboard-fill"></i>
-                                </div>
-                                <div>
-                                    <div class="fw-bold">UNI PORTAL</div>
-                                    <div class="small text-secondary" style="font-size: 0.75rem;">Academic Management</div>
-                                </div>
-                            </div>
-                            <h5 class="fw-bold mb-2">Hệ thống Quản lý Sinh viên & Lớp học</h5>
-                            <p class="small text-secondary mb-0">
-                                Cổng thông tin quản lý đào tạo, đăng ký tín chỉ và theo dõi chuyên cần trực tuyến dành cho Giảng viên / Quản trị viên và Sinh viên.
-                            </p>
-                        </div>
+<!-- Cột trái: thương hiệu HUIT và những việc làm được trên hệ thống -->
+<section class="login-aside" id="loginAside" aria-label="Giới thiệu Cổng Đào tạo">
+    <!-- Ảnh giảng đường chuyển dần (ảnh miễn phí từ Wikimedia Commons, ghi nguồn ở cuối trang) -->
+    <div class="login-slides" aria-hidden="true">
+        <img src="{{ asset('images/teaching/giang-duong-3.jpg') }}" alt="">
+        <img src="{{ asset('images/teaching/giang-duong-1.jpg') }}" alt="" loading="lazy">
+        <img src="{{ asset('images/teaching/giang-duong-2.jpg') }}" alt="" loading="lazy">
+    </div>
 
-                        <div class="border-top border-secondary border-opacity-25 pt-3 small">
-                            <div class="fw-semibold text-light mb-1"><i class="bi bi-key me-1"></i>Tài khoản kiểm thử:</div>
-                            <div class="text-secondary" style="font-size: 0.8rem;">
-                                <div>&bull; Admin: <span class="text-white">admin@gmail.com</span> / Admin@123</div>
-                                <div>&bull; SV: <span class="text-white">student@gmail.com</span> / Student@123</div>
-                            </div>
-                        </div>
-                    </div>
+    <div>
+        <img src="{{ asset('images/huit-emblem.svg') }}" alt="Logo Trường Đại học Công Thương TP.HCM" class="login-emblem">
+        <h1>Cổng Đào tạo</h1>
+        <p class="login-school">Trường Đại học Công Thương TP.HCM</p>
+    </div>
 
-                    <!-- Cột form đăng nhập bên phải -->
-                    <div class="col-md-7 p-4 p-lg-5 bg-white">
-                        <div class="mb-4">
-                            <h4 class="fw-bold text-dark mb-1">Đăng nhập hệ thống</h4>
-                            <p class="text-muted small mb-0">Vui lòng nhập thông tin tài khoản được cấp</p>
-                        </div>
+    <ul class="login-features">
+        <li>
+            <i class="bi bi-journal-check" aria-hidden="true"></i>
+            <span><strong>Đăng ký học phần</strong>Chọn môn theo học kỳ và theo dõi trạng thái duyệt.</span>
+        </li>
+        <li>
+            <i class="bi bi-calendar2-check" aria-hidden="true"></i>
+            <span><strong>Theo dõi chuyên cần</strong>Xem từng buổi điểm danh, cảnh báo khi vắng quá {{ \App\Models\Attendance::ABSENCE_LIMIT }}%.</span>
+        </li>
+        <li>
+            <i class="bi bi-mortarboard" aria-hidden="true"></i>
+            <span><strong>Kết quả học tập</strong>Bảng điểm, GPA hệ 4 và tín chỉ tích lũy, xuất ra Excel.</span>
+        </li>
+    </ul>
 
-                        @if($errors->any())
-                            <div class="alert alert-danger py-2 small">
-                                <ul class="mb-0 ps-3">
-                                    @foreach($errors->all() as $error)
-                                        <li>{{ $error }}</li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        @endif
+    <div class="login-term">
+        @if($openSemester)
+            <div class="login-term-label">Đang mở đăng ký môn học</div>
+            <div class="login-term-value">{{ $openSemester->code }}</div>
+            <div class="login-term-label">{{ $openSemester->name }}</div>
+        @else
+            <div class="login-term-label">Hiện chưa có học kỳ nào mở đăng ký môn học.</div>
+        @endif
+    </div>
 
-                        <form method="POST" action="{{ route('login.submit') }}" novalidate>
-                            @csrf
-
-                            <div class="mb-3">
-                                <label for="email" class="form-label fw-semibold small">Địa chỉ Email</label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light"><i class="bi bi-envelope text-muted"></i></span>
-                                    <input type="email"
-                                           id="email"
-                                           name="email"
-                                           class="form-control @error('email') is-invalid @enderror"
-                                           value="{{ old('email') }}"
-                                           placeholder="admin@gmail.com"
-                                           required
-                                           autofocus>
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="password" class="form-label fw-semibold small">Mật khẩu</label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light"><i class="bi bi-lock text-muted"></i></span>
-                                    <input type="password"
-                                           id="password"
-                                           name="password"
-                                           class="form-control @error('password') is-invalid @enderror"
-                                           placeholder="••••••••"
-                                           required>
-                                </div>
-                            </div>
-
-                            <div class="mb-4 form-check">
-                                <input type="checkbox" class="form-check-input" id="remember" name="remember">
-                                <label class="form-check-label small text-muted" for="remember">Ghi nhớ phiên đăng nhập</label>
-                            </div>
-
-                            <div class="d-grid">
-                                <button type="submit" class="btn btn-primary py-2 fw-semibold">
-                                    <i class="bi bi-box-arrow-in-right me-1"></i> Đăng nhập
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
+    <!-- Dải chữ chạy: nội dung lấy từ học kỳ và thông báo trong hệ thống -->
+    @php
+        $tickerItems = collect(['Chào mừng đến với Cổng Đào tạo, Trường Đại học Công Thương TP.HCM'])
+            ->when($openSemester, fn ($c) => $c->push('Đang mở đăng ký môn học ' . $openSemester->code))
+            ->merge($tickerTitles);
+    @endphp
+    <div class="login-ticker" aria-label="Tin mới">
+        <button type="button" class="ticker-toggle" id="motionToggle" aria-pressed="false" aria-label="Tạm dừng ảnh và chữ chạy">
+            <i class="bi bi-pause-fill" aria-hidden="true"></i>
+        </button>
+        <div class="ticker-viewport">
+            <ul class="ticker-track">
+                @foreach($tickerItems as $item)
+                    <li><i class="bi bi-megaphone" aria-hidden="true"></i>{{ $item }}</li>
+                @endforeach
+                @foreach($tickerItems as $item)
+                    <li aria-hidden="true"><i class="bi bi-megaphone" aria-hidden="true"></i>{{ $item }}</li>
+                @endforeach
+            </ul>
         </div>
     </div>
-</div>
+</section>
+
+<!-- Cột phải: form đăng nhập -->
+<section class="login-main">
+    <div class="login-panel">
+        <img src="{{ asset('images/huit-logo.svg') }}" alt="Trường Đại học Công Thương TP.HCM" class="login-logo">
+
+        <h2>Đăng nhập</h2>
+        <p class="text-muted mb-4">Dùng email và mật khẩu do Phòng Đào tạo cấp.</p>
+
+        @if($errors->any())
+            <div class="alert alert-danger py-2 small" role="alert">
+                <ul class="mb-0 ps-3">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('login.submit') }}" novalidate>
+            @csrf
+
+            <div class="mb-3">
+                <label for="email" class="form-label fw-semibold">Email</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-envelope text-muted" aria-hidden="true"></i></span>
+                    <input type="email"
+                           id="email"
+                           name="email"
+                           class="form-control @error('email') is-invalid @enderror"
+                           value="{{ old('email') }}"
+                           placeholder="ten@truong.edu.vn"
+                           autocomplete="username"
+                           required
+                           autofocus>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label for="password" class="form-label fw-semibold">Mật khẩu</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-lock text-muted" aria-hidden="true"></i></span>
+                    <input type="password"
+                           id="password"
+                           name="password"
+                           class="form-control @error('password') is-invalid @enderror"
+                           autocomplete="current-password"
+                           required>
+                    <button type="button" class="btn btn-reveal border" id="togglePassword"
+                            aria-label="Hiện mật khẩu" aria-pressed="false">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-4 form-check">
+                <input type="checkbox" class="form-check-input" id="remember" name="remember" @checked(old('remember'))>
+                <label class="form-check-label text-muted" for="remember">Ghi nhớ đăng nhập trên máy này</label>
+            </div>
+
+            <div class="d-grid">
+                <button type="submit" class="btn btn-primary login-submit">
+                    <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Đăng nhập
+                </button>
+            </div>
+        </form>
+
+        <div class="login-demo">
+            <p>Tài khoản dùng thử, bấm để điền sẵn:</p>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-light border demo-fill"
+                        data-email="admin@gmail.com" data-password="Admin@123">
+                    <i class="bi bi-shield-lock me-1" aria-hidden="true"></i> Quản trị viên
+                </button>
+                <button type="button" class="btn btn-light border demo-fill"
+                        data-email="student@gmail.com" data-password="Student@123">
+                    <i class="bi bi-person me-1" aria-hidden="true"></i> Sinh viên
+                </button>
+            </div>
+        </div>
+
+        <p class="login-foot"><a href="{{ route('home') }}">Về trang giới thiệu</a></p>
+        <p class="login-foot">&copy; {{ date('Y') }} Trường Đại học Công Thương TP.HCM</p>
+        <p class="login-credit">
+            Ảnh minh họa từ Wikimedia Commons:
+            <a href="https://commons.wikimedia.org/wiki/File:HackNY_2012_students_at_NYU_2012-10-01.jpg" target="_blank" rel="noopener">hackNY.org</a> (CC BY-SA 2.0),
+            <a href="https://commons.wikimedia.org/wiki/File:Students_listen_to_Doug_Ellin_(5568274458).jpg" target="_blank" rel="noopener">Tulane Public Relations</a> (CC BY 2.0),
+            <a href="https://commons.wikimedia.org/wiki/File:Lecture_Theatre_of_the_Hive_Building.JPG" target="_blank" rel="noopener">Melisalee</a> (CC BY-SA 4.0).
+        </p>
+    </div>
+</section>
 @endsection
+
+@push('scripts')
+<script>
+    // Hiện / ẩn mật khẩu
+    (function () {
+        const btn = document.getElementById('togglePassword');
+        const input = document.getElementById('password');
+        if (!btn || !input) return;
+        btn.addEventListener('click', function () {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+            btn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+        });
+    })();
+
+    // Tạm dừng / chạy tiếp ảnh và chữ chạy
+    (function () {
+        const btn = document.getElementById('motionToggle');
+        const aside = document.getElementById('loginAside');
+        if (!btn || !aside) return;
+        btn.addEventListener('click', function () {
+            const paused = aside.classList.toggle('is-paused');
+            btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+            btn.setAttribute('aria-label', paused ? 'Chạy tiếp ảnh và chữ chạy' : 'Tạm dừng ảnh và chữ chạy');
+            btn.querySelector('i').className = paused ? 'bi bi-play-fill' : 'bi bi-pause-fill';
+        });
+    })();
+
+    // Điền nhanh tài khoản dùng thử
+    document.querySelectorAll('.demo-fill').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('email').value = btn.dataset.email;
+            document.getElementById('password').value = btn.dataset.password;
+            document.querySelector('.login-submit').focus();
+        });
+    });
+</script>
+@endpush

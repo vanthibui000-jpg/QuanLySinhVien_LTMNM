@@ -1,0 +1,31 @@
+[
+ {
+  "mode": "build",
+  "scope": "page",
+  "shape": "Workbench",
+  "theme": "brand (HUIT)",
+  "genre": "editorial",
+  "axes": "tinted paper/serif display/HUIT blue",
+  "hero": "Stage",
+  "nav": "edge-aligned",
+  "footer": "mast",
+  "imagery": "screenshots 4 (Edge headless 2x) + photographs 1 (Wikimedia Commons, credited)",
+  "photos": [
+   "HackNY 2012 students at NYU 2012-10-01.jpg"
+  ],
+  "entry": "none",
+  "fingerprint": "Hanging|Asymmetric spans|Negative space|Solid|Tightly cropped to the grid|None",
+  "sections": [
+   "Hero (admin dashboard capture)",
+   "Switcher (student / training office captures)",
+   "Showcase (attendance warning capture)",
+   "Rows (one semester, 4 steps)",
+   "Band (open semester + sign in, lecture hall photo)",
+   "Footer (mast)"
+  ],
+  "signature": "the attendance warning captured from the running portal",
+  "waived": [],
+  "prompt": "trang giới thiệu Cổng Đào tạo HUIT, job: sign in",
+  "date": "2026-11-21"
+ }
+]

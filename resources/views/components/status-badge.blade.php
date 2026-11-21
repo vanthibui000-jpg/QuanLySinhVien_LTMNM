@@ -7,6 +7,9 @@
         'present'  => ['class' => 'status-present',  'icon' => 'bi-check-circle-fill', 'text' => 'Có mặt'],
         'late'     => ['class' => 'status-late',     'icon' => 'bi-clock-fill',        'text' => 'Đi muộn'],
         'absent'   => ['class' => 'status-absent',   'icon' => 'bi-x-circle-fill',     'text' => 'Vắng mặt'],
+        'passed'   => ['class' => 'status-approved', 'icon' => 'bi-check-circle-fill', 'text' => 'Đạt'],
+        'failed'   => ['class' => 'status-absent',   'icon' => 'bi-x-circle-fill',     'text' => 'Không đạt'],
+        'missing'  => ['class' => 'status-pending',  'icon' => 'bi-hourglass-split',   'text' => 'Chưa đủ điểm'],
         default    => ['class' => 'bg-light text-secondary border', 'icon' => 'bi-info-circle', 'text' => $status],
     };
 @endphp

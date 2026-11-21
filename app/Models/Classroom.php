@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Classroom extends Model
@@ -14,7 +15,17 @@ class Classroom extends Model
     protected $fillable = [
         'class_code',
         'name',
+        'department_id',
     ];
+
+    /**
+     * Quan hệ N-1: Lớp học thuộc về một khoa (Department).
+     * Khóa ngoại: department_id.
+     */
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'department_id', 'id');
+    }
 
     /**
      * Quan hệ 1-N: Một lớp học (Classroom) có nhiều sinh viên (Student).

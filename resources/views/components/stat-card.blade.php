@@ -14,7 +14,7 @@
         <div class="fs-3 fw-bold text-dark lh-1">{{ $value }}</div>
         @if($link && $linkText)
             <a href="{{ $link }}" class="small text-decoration-none d-inline-block mt-2 fw-medium">
-                {{ $linkText }} <i class="bi bi-arrow-right"></i>
+                {{ $linkText }}
             </a>
         @elseif($subtitle)
             <div class="small text-muted mt-2">{{ $subtitle }}</div>

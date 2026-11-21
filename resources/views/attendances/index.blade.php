@@ -99,6 +99,43 @@
     </form>
 </div>
 
+<!-- Cảnh báo chuyên cần -->
+@if($absenceWarnings->isNotEmpty())
+    <div class="uni-card mb-4 absence-panel">
+        <div class="uni-card-header">
+            <h6 class="mb-0"><i class="bi bi-exclamation-octagon-fill text-danger me-2"></i>Cảnh báo chuyên cần ({{ $absenceWarnings->count() }})</h6>
+            <span class="small text-muted">Vắng quá {{ \App\Models\Attendance::ABSENCE_LIMIT }}% số buổi: không đủ điều kiện dự thi</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table uni-table">
+                <thead>
+                    <tr>
+                        <th>Sinh viên</th>
+                        <th style="width: 110px;">Lớp</th>
+                        <th>Môn học</th>
+                        <th class="text-center" style="width: 140px;">Số buổi vắng</th>
+                        <th class="text-center" style="width: 120px;">Tỷ lệ vắng</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($absenceWarnings as $w)
+                        <tr>
+                            <td>
+                                <div class="fw-semibold text-dark">{{ $w->student?->user?->name }}</div>
+                                <span class="code-badge">{{ $w->student?->student_code }}</span>
+                            </td>
+                            <td><span class="badge bg-light text-dark border">{{ $w->student?->classroom?->class_code ?? '-' }}</span></td>
+                            <td>{{ $w->subject?->subject_code }} - {{ $w->subject?->name }}</td>
+                            <td class="text-center">{{ $w->absent }} / {{ $w->total }}</td>
+                            <td class="text-center"><span class="status-badge status-absent">{{ $w->rate }}%</span></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+@endif
+
 <!-- Bảng danh sách điểm danh -->
 <div class="uni-card overflow-hidden">
     <div class="table-responsive">

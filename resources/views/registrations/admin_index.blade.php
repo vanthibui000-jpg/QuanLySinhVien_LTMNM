@@ -63,12 +63,11 @@
 
                 <div class="col-md-2">
                     <label class="form-label fw-semibold small">Học kỳ <span class="text-danger">*</span></label>
-                    <input type="text"
-                           name="semester"
-                           class="form-control"
-                           value="{{ old('semester', 'HK1-2026') }}"
-                           placeholder="VD: HK1-2026"
-                           required>
+                    <select name="semester" class="form-select" required>
+                        @foreach($semesters as $sem)
+                            <option value="{{ $sem->code }}" @selected(old('semester') === $sem->code)>{{ $sem->code }}</option>
+                        @endforeach
+                    </select>
                 </div>
 
                 <div class="col-md-2">
@@ -104,11 +103,12 @@
         </div>
 
         <div class="col-md-3">
-            <input type="text"
-                   name="semester"
-                   class="form-control"
-                   value="{{ request('semester') }}"
-                   placeholder="Học kỳ (VD: HK1-2026)">
+            <select name="semester" class="form-select">
+                <option value="">-- Mọi học kỳ --</option>
+                @foreach($semesters as $sem)
+                    <option value="{{ $sem->code }}" @selected(request('semester') === $sem->code)>{{ $sem->code }}</option>
+                @endforeach
+            </select>
         </div>
 
         <div class="col-md-2">

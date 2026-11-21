@@ -4,12 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Hệ thống Quản lý Đào tạo Đại học')</title>
+    <title>@yield('title', 'Cổng Đào tạo') | Cổng Đào tạo</title>
+    <meta name="description" content="Cổng Đào tạo của Trường Đại học Công Thương TP.HCM: quản lý sinh viên, lớp học, đăng ký môn, điểm danh và kết quả học tập.">
     <!-- Bootstrap 5.3 CSS & Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <!-- Custom University Design System -->
     <link href="{{ asset('css/university.css') }}" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/huit-emblem.svg') }}">
     @stack('styles')
 </head>
 
@@ -21,12 +23,10 @@
             <!-- 1. SIDEBAR DESKTOP -->
             <aside class="uni-sidebar" id="desktopSidebar">
                 <a href="{{ url('/') }}" class="sidebar-brand">
-                    <div class="sidebar-brand-icon">
-                        <i class="bi bi-mortarboard-fill"></i>
-                    </div>
+                    <img src="{{ asset('images/huit-emblem.svg') }}" alt="Logo Trường ĐH Công Thương TP.HCM" class="brand-emblem">
                     <div class="brand-text">
-                        <span class="brand-title">UNI PORTAL</span>
-                        <span class="brand-subtitle">Quản lý Đào tạo</span>
+                        <span class="brand-title">Cổng Đào tạo</span>
+                        <span class="brand-subtitle">ĐH Công Thương TP.HCM</span>
                     </div>
                 </a>
 
@@ -37,14 +37,14 @@
                 <div class="sidebar-footer">
                     <div class="d-flex align-items-center justify-content-between">
                         <div class="sidebar-footer-info text-truncate me-2">
-                            <div class="fw-semibold small text-white text-truncate">{{ auth()->user()->name }}</div>
-                            <div class="text-secondary" style="font-size: 0.75rem;">
-                                {{ auth()->user()->role === 'admin' ? 'Quản trị viên' : 'Sinh viên' }}
+                            <div class="fw-semibold small text-dark text-truncate">{{ auth()->user()->name }}</div>
+                            <div class="text-muted text-truncate" style="font-size: 0.75rem;" title="{{ auth()->user()->email }}">
+                                {{ auth()->user()->email }}
                             </div>
                         </div>
                         <form action="{{ route('logout') }}" method="POST" class="m-0">
                             @csrf
-                            <button type="submit" class="btn btn-sm btn-outline-light border-secondary-subtle" title="Đăng xuất">
+                            <button type="submit" class="btn btn-sm" title="Đăng xuất">
                                 <i class="bi bi-box-arrow-right"></i>
                             </button>
                         </form>
@@ -53,27 +53,25 @@
             </aside>
 
             <!-- 2. OFFCANVAS SIDEBAR CHO MOBILE -->
-            <div class="offcanvas offcanvas-start text-bg-dark" tabindex="-1" id="mobileSidebar" style="background-color: var(--uni-navy) !important; width: 270px;">
-                <div class="offcanvas-header border-bottom border-secondary border-opacity-25">
+            <div class="offcanvas offcanvas-start uni-offcanvas" tabindex="-1" id="mobileSidebar">
+                <div class="offcanvas-header">
                     <div class="d-flex align-items-center gap-2">
-                        <div class="sidebar-brand-icon">
-                            <i class="bi bi-mortarboard-fill"></i>
-                        </div>
+                        <img src="{{ asset('images/huit-emblem.svg') }}" alt="Logo HUIT" class="brand-emblem">
                         <div>
-                            <div class="fw-bold text-white">UNI PORTAL</div>
-                            <div class="small text-light opacity-75">Quản lý Đào tạo</div>
+                            <span class="brand-title">Cổng Đào tạo</span>
+                            <span class="brand-subtitle">ĐH Công Thương TP.HCM</span>
                         </div>
                     </div>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
                 </div>
                 <div class="offcanvas-body p-2 d-flex flex-column justify-content-between">
                     <nav class="sidebar-nav">
                         @include('partials.sidebar-menu')
                     </nav>
-                    <div class="p-3 border-top border-secondary border-opacity-25">
+                    <div class="p-3 border-top">
                         <form action="{{ route('logout') }}" method="POST" class="d-grid">
                             @csrf
-                            <button type="submit" class="btn btn-danger btn-sm">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">
                                 <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất ({{ auth()->user()->name }})
                             </button>
                         </form>
@@ -141,21 +139,6 @@
                                            class="form-control border-start-0 ps-0"
                                            value="{{ request('keyword') }}"
                                            placeholder="Tra cứu nhanh sinh viên (Mã SV, Tên)...">
-                                </div>
-                            </form>
-                        @else
-                            <form method="GET" action="{{ route('student.attendances.index') }}" class="topbar-search d-none d-xl-block">
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text bg-transparent border-end-0 text-muted">
-                                        <i class="bi bi-search"></i>
-                                    </span>
-                                    <input type="text"
-                                           name="status"
-                                           class="form-control border-start-0 ps-0"
-                                           placeholder="Tra cứu điểm danh của tôi..."
-                                           readonly
-                                           onclick="window.location.href='{{ route('student.attendances.index') }}'"
-                                           style="cursor: pointer;">
                                 </div>
                             </form>
                         @endif
@@ -272,10 +255,10 @@
                 <!-- FOOTER -->
                 <footer class="bg-white border-top py-3 px-4 text-center text-sm-start d-sm-flex justify-content-between align-items-center text-muted small">
                     <div>
-                        <strong>UNI PORTAL</strong> &copy; {{ date('Y') }} — Hệ thống Quản lý Sinh viên & Lớp học
+                        <strong class="footer-brand">Cổng Đào tạo</strong> &copy; {{ date('Y') }}, Trường Đại học Công Thương TP.HCM
                     </div>
                     <div class="d-none d-sm-block">
-                        Laravel 12 &bull; Bootstrap 5.3
+                        Laravel 12 và Bootstrap 5.3
                     </div>
                 </footer>
             </div>
@@ -284,7 +267,7 @@
         @include('partials.delete-modal')
     @else
         <!-- Giao diện dành cho khách chưa đăng nhập (Trang Login) -->
-        <main class="min-vh-100 d-flex align-items-center justify-content-center p-3">
+        <main class="login-shell">
             @yield('content')
         </main>
     @endauth

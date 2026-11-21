@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CourseRegistration;
+use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class CourseRegistrationController extends Controller
     {
         $subjects = Subject::orderBy('name')->get();
         $students = Student::with('user')->orderBy('student_code')->get();
+        $semesters = Semester::orderByDesc('start_date')->orderByDesc('id')->get();
 
         $query = CourseRegistration::with(['student.user', 'student.classroom', 'subject'])
             ->orderBy('id', 'desc');
@@ -38,12 +40,12 @@ class CourseRegistrationController extends Controller
 
         // Lọc theo học kỳ
         if ($request->filled('semester')) {
-            $query->where('semester', 'like', '%' . trim($request->input('semester')) . '%');
+            $query->where('semester', $request->input('semester'));
         }
 
         $registrations = $query->paginate(10)->withQueryString();
 
-        return view('registrations.admin_index', compact('registrations', 'subjects', 'students'));
+        return view('registrations.admin_index', compact('registrations', 'subjects', 'students', 'semesters'));
     }
 
     /**
@@ -54,15 +56,15 @@ class CourseRegistrationController extends Controller
         $data = $request->validate([
             'student_id' => ['required', 'exists:sinh_vien,id'],
             'subject_id' => ['required', 'exists:mon_hoc,id'],
-            'semester' => ['required', 'string', 'max:30'],
+            'semester' => ['required', 'exists:hoc_ky,code'],
             'status' => ['required', Rule::in(['pending', 'approved'])],
         ], [
             'student_id.required' => 'Vui lòng chọn sinh viên.',
             'student_id.exists' => 'Sinh viên không tồn tại.',
             'subject_id.required' => 'Vui lòng chọn môn học.',
             'subject_id.exists' => 'Môn học không tồn tại.',
-            'semester.required' => 'Vui lòng nhập học kỳ.',
-            'semester.max' => 'Tên học kỳ không quá 30 ký tự.',
+            'semester.required' => 'Vui lòng chọn học kỳ.',
+            'semester.exists' => 'Học kỳ không tồn tại.',
             'status.in' => 'Trạng thái không hợp lệ.',
         ]);
 
@@ -142,12 +144,15 @@ class CourseRegistrationController extends Controller
 
         $subjects = Subject::orderBy('subject_code')->get();
 
+        // Chỉ hiển thị các học kỳ đang mở đăng ký
+        $openSemesters = Semester::open()->orderByDesc('start_date')->orderByDesc('id')->get();
+
         $registrations = $student->courseRegistrations()
-            ->with('subject')
+            ->with(['subject', 'semesterInfo'])
             ->orderBy('id', 'desc')
             ->get();
 
-        return view('registrations.student_index', compact('student', 'subjects', 'registrations'));
+        return view('registrations.student_index', compact('student', 'subjects', 'registrations', 'openSemesters'));
     }
 
     /**
@@ -163,15 +168,22 @@ class CourseRegistrationController extends Controller
 
         $data = $request->validate([
             'subject_id' => ['required', 'exists:mon_hoc,id'],
-            'semester' => ['required', 'string', 'max:30'],
+            'semester' => ['required', 'exists:hoc_ky,code'],
         ], [
             'subject_id.required' => 'Vui lòng chọn môn học cần đăng ký.',
             'subject_id.exists' => 'Môn học đã chọn không hợp lệ.',
-            'semester.required' => 'Vui lòng nhập hoặc chọn học kỳ.',
-            'semester.max' => 'Học kỳ không được vượt quá 30 ký tự.',
+            'semester.required' => 'Vui lòng chọn học kỳ.',
+            'semester.exists' => 'Học kỳ không tồn tại.',
         ]);
 
         $semester = trim($data['semester']);
+
+        // Chỉ được đăng ký khi học kỳ đang mở đăng ký
+        if (!Semester::open()->where('code', $semester)->exists()) {
+            return back()->withErrors([
+                'semester' => 'Học kỳ ' . $semester . ' hiện đã khóa đăng ký môn học.',
+            ])->withInput();
+        }
 
         // Kiểm tra sinh viên đã đăng ký môn này trong cùng học kỳ chưa
         $alreadyRegistered = $student->courseRegistrations()
@@ -211,6 +223,13 @@ class CourseRegistrationController extends Controller
         if ($registration->status !== 'pending') {
             return back()->withErrors([
                 'delete' => 'Không thể hủy môn học đã được Quản trị viên phê duyệt.',
+            ]);
+        }
+
+        // Chỉ được hủy khi học kỳ vẫn đang mở đăng ký
+        if (!Semester::open()->where('code', $registration->semester)->exists()) {
+            return back()->withErrors([
+                'delete' => 'Học kỳ ' . $registration->semester . ' đã khóa đăng ký nên không thể hủy môn.',
             ]);
         }
 

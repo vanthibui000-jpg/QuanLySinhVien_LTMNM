@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Announcement;
+use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -12,7 +14,13 @@ class AuthController extends Controller
      */
     public function showLoginForm()
     {
-        return view('auth.login');
+        // Học kỳ đang mở đăng ký (nếu có) để hiển thị ở trang đăng nhập
+        $openSemester = Semester::open()->orderByDesc('start_date')->first();
+
+        // Tiêu đề thông báo mới nhất cho dải chữ chạy
+        $tickerTitles = Announcement::latestFirst()->take(3)->pluck('title');
+
+        return view('auth.login', compact('openSemester', 'tickerTitles'));
     }
 
     /**

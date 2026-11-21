@@ -117,10 +117,11 @@ class SubjectController extends Controller
         // Kiểm tra ràng buộc bằng quan hệ Eloquent thay vì DB::table
         $hasRegistration = $subject->courseRegistrations()->exists();
         $hasAttendance = $subject->attendances()->exists();
+        $hasGrade = $subject->grades()->exists();
 
-        if ($hasRegistration || $hasAttendance) {
+        if ($hasRegistration || $hasAttendance || $hasGrade) {
             return back()->withErrors([
-                'delete' => 'Không thể xóa môn học đã có sinh viên đăng ký hoặc điểm danh.',
+                'delete' => 'Không thể xóa môn học đã có sinh viên đăng ký, điểm danh hoặc có điểm.',
             ]);
         }
 

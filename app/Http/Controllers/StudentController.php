@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Classroom;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\ExcelExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -13,12 +14,10 @@ use Illuminate\Validation\Rule;
 class StudentController extends Controller
 {
     /**
-     * 1. Hiển thị danh sách sinh viên kèm thông tin tài khoản và lớp học.
+     * Truy vấn danh sách sinh viên theo bộ lọc lớp + từ khóa (dùng chung cho danh sách và xuất Excel).
      */
-    public function index(Request $request)
+    private function filteredQuery(Request $request)
     {
-        $classrooms = Classroom::orderBy('class_code')->get();
-
         $query = Student::with(['user', 'classroom'])
             ->withCount(['courseRegistrations', 'attendances'])
             ->orderBy('id', 'desc');
@@ -39,6 +38,56 @@ class StudentController extends Controller
                     });
             });
         }
+
+        return $query;
+    }
+
+    /**
+     * Xuất danh sách sinh viên (theo bộ lọc hiện tại) ra file Excel.
+     */
+    public function export(Request $request)
+    {
+        $students = $this->filteredQuery($request)->with('classroom.department')->reorder('student_code')->get();
+
+        $rows = $students->values()->map(fn (Student $s, $i) => [
+            $i + 1,
+            $s->student_code,
+            $s->user?->name,
+            $s->user?->email,
+            $s->dob?->format('d/m/Y'),
+            $s->phone,
+            $s->classroom?->class_code,
+            $s->classroom?->department?->name,
+            $s->course_registrations_count,
+            $s->attendances_count,
+        ]);
+
+        $info = [];
+        if ($request->filled('class_id')) {
+            $info[] = 'Lớp: ' . (Classroom::find($request->integer('class_id'))?->class_code ?? '?');
+        }
+        if ($request->filled('keyword')) {
+            $info[] = 'Từ khóa: ' . trim($request->input('keyword'));
+        }
+
+        return ExcelExporter::download(
+            'DanhSachSinhVien',
+            'Danh sách sinh viên',
+            ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Ngày sinh', 'Điện thoại', 'Lớp', 'Khoa', 'Số môn đăng ký', 'Số buổi điểm danh'],
+            $rows,
+            [$info ? 'Bộ lọc: ' . implode(' · ', $info) : 'Bộ lọc: tất cả'],
+            ['Tổng số sinh viên' => $students->count()]
+        );
+    }
+
+    /**
+     * 1. Hiển thị danh sách sinh viên kèm thông tin tài khoản và lớp học.
+     */
+    public function index(Request $request)
+    {
+        $classrooms = Classroom::orderBy('class_code')->get();
+
+        $query = $this->filteredQuery($request);
 
         $students = $query->paginate(10)->withQueryString();
 

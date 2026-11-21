@@ -11,12 +11,14 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h4 class="fw-bold text-dark mb-1">Lịch sử Điểm danh Cá nhân</h4>
-        <div class="text-muted small">
-            Sinh viên: <strong>{{ $student->user?->name }}</strong> ({{ $student->student_code }})
-            &bull; Lớp: <strong>{{ $student->classroom?->class_code }}</strong>
+        <div class="text-muted small d-flex flex-wrap column-gap-3">
+            <span>Sinh viên: <strong>{{ $student->user?->name }}</strong> ({{ $student->student_code }})</span>
+            <span>Lớp: <strong>{{ $student->classroom?->class_code }}</strong></span>
         </div>
     </div>
 </div>
+
+@include('partials.absence-alert')
 
 <!-- Thống kê chuyên cần cá nhân -->
 <div class="row g-3 mb-4">

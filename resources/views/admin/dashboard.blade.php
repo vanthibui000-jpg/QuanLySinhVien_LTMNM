@@ -8,8 +8,10 @@
 
 @section('content')
 <!-- Header & Thao tác quản lý nhanh -->
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+<div class="uni-card dash-banner dash-banner--light p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
     <div>
+        <img src="{{ asset('images/huit-logo.svg') }}" alt="Trường Đại học Công Thương TP.HCM" class="banner-logo mb-3">
         <h4 class="fw-bold text-dark mb-1">Bảng điều khiển Quản trị Đào tạo</h4>
         <p class="text-muted small mb-0">Theo dõi tổng quan sinh viên, lớp học, đăng ký học phần và tỷ lệ chuyên cần</p>
     </div>
@@ -23,10 +25,11 @@
         <a href="{{ route('subjects.create') }}" class="btn btn-outline-primary btn-sm px-3 bg-white">
             <i class="bi bi-journal-plus me-1"></i> Thêm Môn học
         </a>
-        <a href="{{ route('attendances.create') }}" class="btn btn-success btn-sm px-3">
+        <a href="{{ route('attendances.create') }}" class="btn btn-outline-primary btn-sm px-3 bg-white">
             <i class="bi bi-calendar2-check me-1"></i> Điểm danh ngay
         </a>
     </div>
+  </div>
 </div>
 
 <!-- 1. Hàng 4 Thẻ KPI (Tái sử dụng Blade Component x-stat-card) -->
@@ -237,6 +240,8 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
+    // Màu biểu đồ đọc từ biến CSS để luôn khớp bảng màu chung
+    const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     document.addEventListener('DOMContentLoaded', function () {
         // 1. Biểu đồ cột: Số lượng sinh viên theo lớp
         const classCtx = document.getElementById('studentsByClassChart');
@@ -248,7 +253,7 @@
                     datasets: [{
                         label: 'Sinh viên',
                         data: @json($chartClassCounts),
-                        backgroundColor: '#2563EB',
+                        backgroundColor: cssVar('--uni-primary'),
                         borderRadius: 6,
                         maxBarThickness: 42
                     }]
@@ -277,7 +282,7 @@
                     labels: hasRegData ? ['Đã duyệt', 'Chờ duyệt'] : ['Chưa có dữ liệu'],
                     datasets: [{
                         data: hasRegData ? [approved, pending] : [1],
-                        backgroundColor: hasRegData ? ['#16A34A', '#F59E0B'] : ['#E2E8F0'],
+                        backgroundColor: hasRegData ? [cssVar('--uni-success'), cssVar('--uni-warning')] : [cssVar('--uni-border')],
                         borderWidth: 0
                     }]
                 },
@@ -304,7 +309,7 @@
                     labels: hasAttData ? ['Có mặt', 'Đi muộn', 'Vắng mặt'] : ['Chưa có dữ liệu'],
                     datasets: [{
                         data: hasAttData ? [present, late, absent] : [1],
-                        backgroundColor: hasAttData ? ['#16A34A', '#F59E0B', '#DC2626'] : ['#E2E8F0'],
+                        backgroundColor: hasAttData ? [cssVar('--uni-success'), cssVar('--uni-warning'), cssVar('--uni-danger')] : [cssVar('--uni-border')],
                         borderWidth: 0
                     }]
                 },

@@ -35,4 +35,12 @@ class CourseRegistration extends Model
     {
         return $this->belongsTo(Subject::class, 'subject_id', 'id');
     }
+
+    /**
+     * Quan hệ N-1: Thuộc về một học kỳ (liên kết cột semester với hoc_ky.code).
+     */
+    public function semesterInfo(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class, 'semester', 'code');
+    }
 }

@@ -12,9 +12,14 @@
         <h4 class="fw-bold text-dark mb-1">Quản lý Hồ sơ Sinh viên</h4>
         <p class="text-muted small mb-0">Tra cứu, phân lớp và quản lý thông tin tài khoản sinh viên toàn trường</p>
     </div>
-    <a href="{{ route('students.create') }}" class="btn btn-primary">
-        <i class="bi bi-person-plus-fill me-1"></i> Thêm sinh viên
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ route('students.export', request()->query()) }}" class="btn btn-outline-success">
+            <i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel
+        </a>
+        <a href="{{ route('students.create') }}" class="btn btn-primary">
+            <i class="bi bi-person-plus-fill me-1"></i> Thêm sinh viên
+        </a>
+    </div>
 </div>
 
 @if($errors->any())

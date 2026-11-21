@@ -9,7 +9,7 @@
 @section('content')
 @if($user->student)
     <!-- Banner thông tin định danh sinh viên -->
-    <div class="uni-card p-4 mb-4" style="background-color: var(--uni-navy); color: #FFFFFF;">
+    <div class="uni-card dash-banner dash-banner--dark p-4 mb-4">
         <div class="row align-items-center g-3">
             <div class="col-md-8">
                 <div class="d-flex align-items-center gap-3">
@@ -17,7 +17,6 @@
                         {{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}
                     </div>
                     <div>
-                        <span class="badge bg-primary mb-1">Student Information System</span>
                         <h4 class="fw-bold text-white mb-1">{{ $user->name }}</h4>
                         <div class="small text-light opacity-75 d-flex flex-wrap gap-3">
                             <span><i class="bi bi-upc-scan me-1"></i>Mã SV: <strong>{{ $user->student->student_code }}</strong></span>
@@ -38,33 +37,35 @@
         </div>
     </div>
 
+    @include('partials.absence-alert')
+
     <!-- 4 Thẻ KPI Học tập của Sinh viên -->
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-3">
             <x-stat-card
-                label="Tổng số môn đã đăng ký"
+                label="Môn đã đăng ký"
                 :value="$stats['total_registrations']"
                 icon="bi-journal-text"
                 variant="blue"
-                :subtitle="'Đang chờ duyệt: ' . $stats['pending_registrations'] . ' môn'" />
+                :subtitle="'Đã duyệt: ' . $stats['approved_registrations'] . ', chờ duyệt: ' . $stats['pending_registrations']" />
         </div>
 
         <div class="col-sm-6 col-xl-3">
             <x-stat-card
-                label="Số môn được duyệt"
-                :value="$stats['approved_registrations']"
-                icon="bi-patch-check-fill"
+                label="GPA (hệ 4)"
+                :value="$stats['gpa4']"
+                icon="bi-mortarboard-fill"
                 variant="green"
-                subtitle="Đủ điều kiện thamgia lớp học" />
+                :subtitle="'Hệ 10: ' . $stats['gpa10'] . ', tích lũy ' . $stats['passed_credits'] . ' TC'" />
         </div>
 
         <div class="col-sm-6 col-xl-3">
             <x-stat-card
-                label="Tổng số buổi điểm danh"
+                label="Buổi điểm danh"
                 :value="$stats['total_attendances']"
                 icon="bi-calendar2-week"
                 variant="navy"
-                :subtitle="'Có mặt: ' . $stats['present_count'] . ' | Đi muộn: ' . $stats['late_count']" />
+                :subtitle="'Có mặt: ' . $stats['present_count'] . ', đi muộn: ' . $stats['late_count']" />
         </div>
 
         <div class="col-sm-6 col-xl-3">
@@ -76,6 +77,30 @@
                 :subtitle="'Vắng mặt: ' . $stats['absent_count'] . ' buổi'" />
         </div>
     </div>
+
+    <!-- Thông báo mới nhất -->
+    @if($announcements->isNotEmpty())
+        <div class="uni-card mb-4">
+            <div class="uni-card-header">
+                <h6 class="fw-bold mb-0"><i class="bi bi-megaphone-fill text-primary me-2"></i>Thông báo mới</h6>
+                <a href="{{ route('student.announcements.index') }}" class="btn btn-sm btn-light border">Xem tất cả</a>
+            </div>
+            <div class="list-group list-group-flush">
+                @foreach($announcements as $ann)
+                    <a href="{{ route('student.announcements.index') }}#tb-{{ $ann->id }}" class="list-group-item list-group-item-action px-4 py-3">
+                        <div class="d-flex justify-content-between gap-2">
+                            <span class="fw-semibold text-dark">
+                                @if($ann->is_pinned)<i class="bi bi-pin-angle-fill text-danger me-1"></i>@endif
+                                {{ $ann->title }}
+                            </span>
+                            <span class="small text-muted text-nowrap">{{ $ann->created_at?->format('d/m/Y') }}</span>
+                        </div>
+                        <div class="small text-muted">{{ \Illuminate\Support\Str::limit($ann->content, 120) }}</div>
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    @endif
 
     <div class="row g-4">
         <!-- Cột trái: Danh sách môn học & Lịch sử điểm danh -->

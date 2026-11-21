@@ -67,4 +67,13 @@ class Student extends Model
     {
         return $this->hasMany(Attendance::class, 'student_id', 'id');
     }
+
+    /**
+     * Quan hệ 1-N: Một sinh viên có nhiều bản ghi điểm (Grade).
+     * Khóa ngoại trên bảng diem: student_id.
+     */
+    public function grades(): HasMany
+    {
+        return $this->hasMany(Grade::class, 'student_id', 'id');
+    }
 }
