@@ -47,7 +47,19 @@
                 @forelse($semesters as $sem)
                     <tr>
                         <td><span class="code-badge">{{ $sem->code }}</span></td>
-                        <td class="fw-semibold text-dark">{{ $sem->name }}</td>
+                        <td>
+                            <div class="fw-semibold text-dark">{{ $sem->name }}</div>
+                            @if(preg_match('/^HK([1-8])$/', $sem->code, $m))
+                                @php
+                                    $hkNum = (int) $m[1];
+                                    $studyYear = intdiv($hkNum - 1, 2) + 1;
+                                    $cohortYear = (int) now()->year - ($studyYear - 1);
+                                @endphp
+                                <div class="small text-muted">
+                                    <i class="bi bi-mortarboard text-primary me-1"></i>Dành cho SV Năm {{ $studyYear }} (Khóa {{ $cohortYear }} - {{ $cohortYear + 4 }})
+                                </div>
+                            @endif
+                        </td>
                         <td class="text-center small">
                             {{ $sem->start_date?->format('d/m/Y') ?? '?' }} đến {{ $sem->end_date?->format('d/m/Y') ?? '?' }}
                         </td>

@@ -58,6 +58,7 @@ class CourseRegistrationController extends Controller
             'student_id' => ['required', 'exists:sinh_vien,id'],
             'subject_id' => ['required', 'exists:mon_hoc,id'],
             'semester' => ['required', 'exists:hoc_ky,code'],
+            'lecturer_name' => ['nullable', 'string', 'max:255'],
             'status' => ['required', Rule::in(['pending', 'approved'])],
         ], [
             'student_id.required' => 'Vui lòng chọn sinh viên.',
@@ -72,15 +73,24 @@ class CourseRegistrationController extends Controller
         $semester = trim($data['semester']);
 
         // Chỉ cho phép đăng ký môn học thuộc đúng học kỳ đã chọn
-        $subjectMatchesSemester = Subject::where('id', $data['subject_id'])
+        $subject = Subject::where('id', $data['subject_id'])
             ->where('semester', $semester)
-            ->exists();
+            ->first();
 
-        if (!$subjectMatchesSemester) {
+        if (!$subject) {
             return back()->withErrors([
                 'subject_id' => 'Môn học đã chọn không thuộc học kỳ ' . $semester . '.',
             ])->withInput();
         }
+
+        $lecturerName = isset($data['lecturer_name']) ? trim((string) $data['lecturer_name']) : '';
+        if ($lecturerName !== '' && !empty($subject->lecturer_list) && !in_array($lecturerName, $subject->lecturer_list, true)) {
+            return back()->withErrors([
+                'lecturer_name' => 'Giảng viên đã chọn không phụ trách môn học này.',
+            ])->withInput();
+        }
+
+        $chosenSchedule = $subject->scheduleForLecturer($lecturerName);
 
         // Kiểm tra trùng đăng ký (student_id + subject_id + semester) bằng Eloquent
         $exists = CourseRegistration::where('student_id', $data['student_id'])
@@ -94,10 +104,42 @@ class CourseRegistrationController extends Controller
             ])->withInput();
         }
 
+        // Kiểm tra trùng tiết học với các môn khác sinh viên đã đăng ký trong cùng học kỳ
+        $conflict = CourseRegistration::findScheduleConflict(
+            (int) $data['student_id'],
+            $semester,
+            $chosenSchedule['day_of_week'],
+            $chosenSchedule['start_period'],
+            $chosenSchedule['end_period']
+        );
+
+        if ($conflict) {
+            $cSched = $conflict->effective_schedule;
+
+            return back()->withErrors([
+                'schedule_conflict' => sprintf(
+                    'Trùng tiết học! Buổi học của GV %s (%s, %s: %s) bị trùng tiết với môn [%s - %s] (%s, %s · GV: %s) nên không thể đăng ký. Vui lòng chọn giảng viên có buổi học khác.',
+                    $chosenSchedule['lecturer'],
+                    $chosenSchedule['day_label'],
+                    $chosenSchedule['period_label'],
+                    $chosenSchedule['time_range'],
+                    $conflict->subject?->subject_code,
+                    $conflict->subject?->name,
+                    $cSched['day_label'],
+                    $cSched['period_label'],
+                    $conflict->display_lecturer
+                ),
+            ])->withInput();
+        }
+
         CourseRegistration::create([
             'student_id' => $data['student_id'],
             'subject_id' => $data['subject_id'],
             'semester' => $semester,
+            'lecturer_name' => $chosenSchedule['lecturer'],
+            'day_of_week' => $chosenSchedule['day_of_week'],
+            'start_period' => $chosenSchedule['start_period'],
+            'end_period' => $chosenSchedule['end_period'],
             'status' => $data['status'],
         ]);
 
@@ -184,6 +226,7 @@ class CourseRegistrationController extends Controller
         $data = $request->validate([
             'subject_id' => ['required', 'exists:mon_hoc,id'],
             'semester' => ['required', 'exists:hoc_ky,code'],
+            'lecturer_name' => ['nullable', 'string', 'max:255'],
         ], [
             'subject_id.required' => 'Vui lòng chọn môn học cần đăng ký.',
             'subject_id.exists' => 'Môn học đã chọn không hợp lệ.',
@@ -202,15 +245,24 @@ class CourseRegistrationController extends Controller
         }
 
         // Chỉ cho phép đăng ký các môn học thuộc đúng học kỳ hiện tại đang mở
-        $subjectInSemester = Subject::where('id', $data['subject_id'])
+        $subject = Subject::where('id', $data['subject_id'])
             ->where('semester', $semester)
-            ->exists();
+            ->first();
 
-        if (!$subjectInSemester) {
+        if (!$subject) {
             return back()->withErrors([
                 'subject_id' => 'Môn học đã chọn không mở trong học kỳ ' . $semester . '.',
             ])->withInput();
         }
+
+        $lecturerName = isset($data['lecturer_name']) ? trim((string) $data['lecturer_name']) : '';
+        if ($lecturerName !== '' && !empty($subject->lecturer_list) && !in_array($lecturerName, $subject->lecturer_list, true)) {
+            return back()->withErrors([
+                'lecturer_name' => 'Giảng viên đã chọn không phụ trách môn học này.',
+            ])->withInput();
+        }
+
+        $chosenSchedule = $subject->scheduleForLecturer($lecturerName);
 
         // Kiểm tra sinh viên đã đăng ký môn này trong cùng học kỳ chưa
         $alreadyRegistered = $student->courseRegistrations()
@@ -224,9 +276,41 @@ class CourseRegistrationController extends Controller
             ])->withInput();
         }
 
+        // Kiểm tra trùng tiết học với các môn khác sinh viên đã đăng ký trong cùng học kỳ
+        $conflict = CourseRegistration::findScheduleConflict(
+            $student->id,
+            $semester,
+            $chosenSchedule['day_of_week'],
+            $chosenSchedule['start_period'],
+            $chosenSchedule['end_period']
+        );
+
+        if ($conflict) {
+            $cSched = $conflict->effective_schedule;
+
+            return back()->withErrors([
+                'schedule_conflict' => sprintf(
+                    'Trùng tiết học! Buổi học của GV %s (%s, %s: %s) bị trùng tiết với môn [%s - %s] (%s, %s · GV: %s) nên không thể đăng ký. Vui lòng chọn giảng viên có buổi học khác.',
+                    $chosenSchedule['lecturer'],
+                    $chosenSchedule['day_label'],
+                    $chosenSchedule['period_label'],
+                    $chosenSchedule['time_range'],
+                    $conflict->subject?->subject_code,
+                    $conflict->subject?->name,
+                    $cSched['day_label'],
+                    $cSched['period_label'],
+                    $conflict->display_lecturer
+                ),
+            ])->withInput();
+        }
+
         $student->courseRegistrations()->create([
             'subject_id' => $data['subject_id'],
             'semester' => $semester,
+            'lecturer_name' => $chosenSchedule['lecturer'],
+            'day_of_week' => $chosenSchedule['day_of_week'],
+            'start_period' => $chosenSchedule['start_period'],
+            'end_period' => $chosenSchedule['end_period'],
             'status' => 'pending',
         ]);
 

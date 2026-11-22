@@ -38,7 +38,7 @@
                        name="keyword"
                        class="form-control"
                        value="{{ request('keyword') }}"
-                       placeholder="Tìm kiếm theo mã học phần hoặc tên môn học...">
+                       placeholder="Tìm kiếm theo mã học phần, tên môn học hoặc giảng viên...">
             </div>
         </div>
         <div class="col-md-3 col-lg-3">
@@ -66,19 +66,18 @@
         <table class="table uni-table">
             <thead>
                 <tr>
-                    <th style="width: 70px;">ID</th>
-                    <th style="width: 140px;">Mã học phần</th>
+                    <th style="width: 120px;">Mã học phần</th>
                     <th>Tên môn học</th>
-                    <th style="width: 130px;" class="text-center">Học kỳ</th>
-                    <th style="width: 110px;" class="text-center">Số tín chỉ</th>
-                    <th style="width: 140px;" class="text-center">Lượt đăng ký</th>
-                    <th style="width: 170px;" class="text-end">Thao tác</th>
+                    <th style="width: 90px;" class="text-center">Học kỳ</th>
+                    <th style="width: 115px;" class="text-center">Số tín chỉ</th>
+                    <th style="width: 340px;">Giảng viên & Buổi học (HUIT)</th>
+                    <th style="width: 105px;" class="text-center">Lượt ĐK</th>
+                    <th style="width: 155px;" class="text-end">Thao tác</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($subjects as $subject)
                     <tr>
-                        <td class="text-muted">#{{ $subject->id }}</td>
                         <td><span class="code-badge">{{ $subject->subject_code }}</span></td>
                         <td class="fw-semibold text-dark">{{ $subject->name }}</td>
                         <td class="text-center">
@@ -91,10 +90,19 @@
                             @endif
                         </td>
                         <td class="text-center">
-                            <span class="badge bg-light text-dark border px-2 py-1">{{ $subject->credits }} TC</span>
+                            <span class="badge bg-light text-dark border px-2 py-1">{{ $subject->credits }} tín chỉ</span>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" aria-label="Danh sách giảng viên và buổi học">
+                                @foreach($subject->lecturer_schedules as $lSched)
+                                    <option>
+                                        {{ $lSched['lecturer'] }} — {{ $lSched['day_label'] }}, {{ $lSched['period_label'] }} ({{ $lSched['time_range'] }})
+                                    </option>
+                                @endforeach
+                            </select>
                         </td>
                         <td class="text-center">
-                            <span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle px-3 py-1">
+                            <span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1">
                                 {{ $subject->course_registrations_count ?? 0 }} lượt
                             </span>
                         </td>

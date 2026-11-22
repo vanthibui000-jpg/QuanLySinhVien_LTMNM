@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CourseRegistration extends Model
 {
-    // Khai báo tên bảng đăng ký môn học trong MySQL
+    // Khai báo tên bảng đăng ký môn học trong MySQL / SQLite
     protected $table = 'dang_ky_mon_hoc';
 
     // Các cột cho phép thêm và cập nhật hàng loạt
@@ -15,8 +15,112 @@ class CourseRegistration extends Model
         'student_id',
         'subject_id',
         'semester',
+        'lecturer_name',
+        'day_of_week',
+        'start_period',
+        'end_period',
         'status',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'day_of_week' => 'integer',
+            'start_period' => 'integer',
+            'end_period' => 'integer',
+        ];
+    }
+
+    /**
+     * Tên giảng viên hiển thị (ưu tiên giảng viên đã chọn khi đăng ký, nếu trống thì lấy giảng viên chính của môn).
+     */
+    public function getDisplayLecturerAttribute(): ?string
+    {
+        return $this->lecturer_name ?: $this->subject?->primary_lecturer;
+    }
+
+    /**
+     * Lịch buổi học thực tế của bản ghi đăng ký này (theo giảng viên sinh viên đã chọn).
+     *
+     * @return array{
+     *     lecturer: string,
+     *     day_of_week: int,
+     *     day_label: string,
+     *     start_period: int,
+     *     end_period: int,
+     *     period_label: string,
+     *     time_range: string,
+     *     shift_label: string,
+     *     summary: string
+     * }
+     */
+    public function getEffectiveScheduleAttribute(): array
+    {
+        if ($this->day_of_week && $this->start_period && $this->end_period) {
+            $day = (int) $this->day_of_week;
+            $start = (int) $this->start_period;
+            $end = (int) $this->end_period;
+            $dayLabel = Subject::dayLabelFor($day);
+            $periodLabel = Subject::periodLabelFor($start, $end);
+            $timeRange = Subject::timeRangeFor($start, $end);
+            $shiftLabel = Subject::shiftLabelFor($start);
+
+            return [
+                'lecturer' => $this->display_lecturer ?? '',
+                'day_of_week' => $day,
+                'day_label' => $dayLabel,
+                'start_period' => $start,
+                'end_period' => $end,
+                'period_label' => $periodLabel,
+                'time_range' => $timeRange,
+                'shift_label' => $shiftLabel,
+                'summary' => "{$dayLabel} · {$periodLabel} ({$timeRange} · {$shiftLabel})",
+            ];
+        }
+
+        if ($this->subject) {
+            return $this->subject->scheduleForLecturer($this->lecturer_name);
+        }
+
+        return [
+            'lecturer' => $this->lecturer_name ?? '',
+            'day_of_week' => 2,
+            'day_label' => 'Thứ 2',
+            'start_period' => 1,
+            'end_period' => 3,
+            'period_label' => 'Tiết 1–3',
+            'time_range' => '07:00 – 09:20',
+            'shift_label' => 'Ca sáng',
+            'summary' => 'Thứ 2 · Tiết 1–3 (07:00 – 09:20 · Ca sáng)',
+        ];
+    }
+
+    /**
+     * Kiểm tra xem sinh viên trong học kỳ $semester có môn nào đã đăng ký bị trùng Thứ và giao Tiết học hay không.
+     */
+    public static function findScheduleConflict(
+        int $studentId,
+        string $semester,
+        int $dayOfWeek,
+        int $startPeriod,
+        int $endPeriod,
+        ?int $ignoreSubjectId = null
+    ): ?self {
+        $existing = static::with('subject')
+            ->where('student_id', $studentId)
+            ->where('semester', $semester)
+            ->when($ignoreSubjectId !== null, fn ($q) => $q->where('subject_id', '!=', $ignoreSubjectId))
+            ->get();
+
+        foreach ($existing as $reg) {
+            $sched = $reg->effective_schedule;
+            if ($sched['day_of_week'] === $dayOfWeek && $startPeriod <= $sched['end_period'] && $endPeriod >= $sched['start_period']) {
+                return $reg;
+            }
+        }
+
+        return null;
+    }
 
     /**
      * Quan hệ N-1: Bản ghi đăng ký môn học thuộc về một sinh viên (Student).

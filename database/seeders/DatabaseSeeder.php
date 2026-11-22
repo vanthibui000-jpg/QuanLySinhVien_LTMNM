@@ -75,10 +75,14 @@ class DatabaseSeeder extends Seeder
             [
                 'user_id' => $studentUser->id,
                 'class_id' => $classroom->id,
+                'enrollment_year' => 2026,
                 'dob' => '2004-01-01',
                 'phone' => '0900000001',
             ]
         );
+
+        // 4b. Tạo thêm 15 lớp CNTT (CNTT02 -> CNTT16), mỗi lớp 60 sinh viên (tổng 900 sinh viên)
+        $this->call(ItClassroomsAndStudentsSeeder::class);
 
         // 5. Tạo thông báo mẫu
         Announcement::firstOrCreate(

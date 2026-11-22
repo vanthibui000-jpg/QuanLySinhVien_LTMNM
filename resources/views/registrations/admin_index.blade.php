@@ -39,7 +39,9 @@
                 $defaultAdminSemester = old('semester', $currentSemester?->code);
                 $subjectsBySemester = $subjects->groupBy('semester')->map(fn ($group) => $group->map(fn ($s) => [
                     'id' => $s->id,
-                    'label' => "{$s->subject_code} - {$s->name} ({$s->credits} TC)",
+                    'label' => "{$s->subject_code} - {$s->name} ({$s->credits} tín chỉ)",
+                    'schedule' => "{$s->credits} tín chỉ",
+                    'lecturer_schedules' => $s->lecturer_schedules,
                 ])->values());
             @endphp
             <form method="POST" action="{{ route('admin.registrations.store') }}" class="row g-3">
@@ -67,7 +69,7 @@
                     </select>
                 </div>
 
-                <div class="col-md-5">
+                <div class="col-md-4">
                     <label for="adminRegSubject" class="form-label fw-semibold small">Môn học theo học kỳ <span class="text-danger">*</span></label>
                     <select id="adminRegSubject" name="subject_id" class="form-select" data-selected="{{ old('subject_id') }}" required>
                         <option value="">-- Chọn môn học --</option>
@@ -79,18 +81,29 @@
                     </select>
                 </div>
 
-                <div class="col-md-2">
-                    <label class="form-label fw-semibold small">Trạng thái</label>
-                    <select name="status" class="form-select">
-                        <option value="approved" @selected(old('status', 'approved') === 'approved')>Đã duyệt</option>
-                        <option value="pending" @selected(old('status') === 'pending')>Chờ duyệt</option>
+                <div class="col-md-3">
+                    <label for="adminRegLecturer" class="form-label fw-semibold small">Giảng viên giảng dạy</label>
+                    <select id="adminRegLecturer" name="lecturer_name" class="form-select" data-selected="{{ old('lecturer_name') }}">
+                        <option value="">-- Chọn môn học trước --</option>
                     </select>
                 </div>
 
-                <div class="col-12 text-end">
-                    <button type="submit" class="btn btn-primary px-4">
-                        <i class="bi bi-check2-circle me-1"></i> Lưu đăng ký
-                    </button>
+                <div class="col-md-9">
+                    <div id="adminSubjectScheduleHint" class="small text-muted pt-1">
+                        <i class="bi bi-clock-history text-primary me-1"></i>Chọn môn học để xem số tiết/buổi, số tiết/tuần và khung giờ tiết học HUIT.
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="d-flex gap-2 align-items-center justify-content-end">
+                        <select name="status" class="form-select" style="max-width: 140px;">
+                            <option value="approved" @selected(old('status', 'approved') === 'approved')>Đã duyệt</option>
+                            <option value="pending" @selected(old('status') === 'pending')>Chờ duyệt</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary px-3 text-nowrap">
+                            <i class="bi bi-check2-circle me-1"></i> Lưu
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -173,9 +186,20 @@
                         </td>
                         <td>
                             <div class="fw-semibold text-dark">{{ $reg->subject?->name }}</div>
-                            <span class="code-badge">{{ $reg->subject?->subject_code }}</span>
+                            <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                                <span class="code-badge">{{ $reg->subject?->subject_code }}</span>
+                                @if($reg->display_lecturer)
+                                    <span class="small text-muted"><i class="bi bi-person-workspace text-primary me-1"></i>{{ $reg->display_lecturer }}</span>
+                                @endif
+                                @if($reg->subject)
+                                    @php $eff = $reg->effective_schedule; @endphp
+                                    <span class="small text-muted"><i class="bi bi-clock text-primary me-1"></i>{{ $eff['day_label'] }}, {{ $eff['period_label'] }} ({{ $eff['time_range'] }})</span>
+                                @endif
+                            </div>
                         </td>
-                        <td class="text-center">{{ $reg->subject?->credits }} TC</td>
+                        <td class="text-center">
+                            <div class="fw-semibold">{{ $reg->subject?->credits }} tín chỉ</div>
+                        </td>
                         <td class="text-center fw-semibold">{{ $reg->semester }}</td>
                         <td class="text-center">
                             <x-status-badge :status="$reg->status" />
@@ -235,7 +259,40 @@
         const subjectsBySemester = @json($subjectsBySemester);
         const semSelect = document.getElementById('adminRegSemester');
         const subSelect = document.getElementById('adminRegSubject');
+        const lecSelect = document.getElementById('adminRegLecturer');
+        const hintEl = document.getElementById('adminSubjectScheduleHint');
         if (!semSelect || !subSelect) return;
+
+        function populateLecturers(keepSelected) {
+            if (!lecSelect) return;
+            const sem = semSelect.value;
+            const list = subjectsBySemester[sem] || [];
+            const found = list.find(function (x) { return String(x.id) === String(subSelect.value); });
+
+            lecSelect.innerHTML = '';
+            if (!found) {
+                lecSelect.innerHTML = '<option value="">-- Chọn môn học trước --</option>';
+                if (hintEl) {
+                    hintEl.textContent = 'Chọn môn học để xem số tiết/buổi, số tiết/tuần và khung giờ tiết học HUIT.';
+                }
+                return;
+            }
+
+            const prev = keepSelected ? lecSelect.dataset.selected : '';
+            (found.lecturer_schedules || []).forEach(function (ls, idx) {
+                const opt = document.createElement('option');
+                opt.value = ls.lecturer;
+                opt.textContent = ls.lecturer + ' — ' + ls.day_label + ', ' + ls.period_label + ' (' + ls.time_range + ')';
+                if ((prev && prev === ls.lecturer) || (!prev && idx === 0)) {
+                    opt.selected = true;
+                }
+                lecSelect.appendChild(opt);
+            });
+
+            if (hintEl) {
+                hintEl.textContent = 'Lịch học: ' + found.schedule;
+            }
+        }
 
         function populateSubjects(keepSelected) {
             const sem = semSelect.value;
@@ -252,10 +309,12 @@
                 }
                 subSelect.appendChild(opt);
             });
+            populateLecturers(keepSelected);
         }
 
         populateSubjects(true);
         semSelect.addEventListener('change', function () { populateSubjects(false); });
+        subSelect.addEventListener('change', function () { populateLecturers(false); });
     })();
 </script>
 @endpush

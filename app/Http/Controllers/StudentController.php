@@ -57,6 +57,7 @@ class StudentController extends Controller
             $s->dob?->format('d/m/Y'),
             $s->phone,
             $s->classroom?->class_code,
+            $s->academic_course,
             $s->classroom?->department?->name,
             $s->course_registrations_count,
             $s->attendances_count,
@@ -73,7 +74,7 @@ class StudentController extends Controller
         return ExcelExporter::download(
             'DanhSachSinhVien',
             'Danh sách sinh viên',
-            ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Ngày sinh', 'Điện thoại', 'Lớp', 'Khoa', 'Số môn đăng ký', 'Số buổi điểm danh'],
+            ['STT', 'Mã SV', 'Họ và tên', 'Email', 'Ngày sinh', 'Điện thoại', 'Lớp', 'Khóa học', 'Khoa', 'Số môn đăng ký', 'Số buổi điểm danh'],
             $rows,
             [$info ? 'Bộ lọc: ' . implode(' · ', $info) : 'Bộ lọc: tất cả'],
             ['Tổng số sinh viên' => $students->count()]
@@ -128,6 +129,7 @@ class StudentController extends Controller
             ],
             'password' => ['required', 'string', 'min:6'],
             'class_id' => ['required', 'exists:lop_hoc,id'],
+            'enrollment_year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'dob' => ['nullable', 'date'],
             'phone' => ['nullable', 'string', 'max:20'],
         ], [
@@ -142,6 +144,9 @@ class StudentController extends Controller
             'password.min' => 'Mật khẩu phải có ít nhất 6 ký tự.',
             'class_id.required' => 'Vui lòng chọn lớp học.',
             'class_id.exists' => 'Lớp học đã chọn không hợp lệ.',
+            'enrollment_year.integer' => 'Năm nhập học phải là số nguyên.',
+            'enrollment_year.min' => 'Năm nhập học không hợp lệ.',
+            'enrollment_year.max' => 'Năm nhập học không hợp lệ.',
             'dob.date' => 'Ngày sinh không đúng định dạng.',
             'phone.max' => 'Số điện thoại không được vượt quá 20 ký tự.',
         ]);
@@ -158,6 +163,7 @@ class StudentController extends Controller
             $user->student()->create([
                 'class_id' => $data['class_id'],
                 'student_code' => $data['student_code'],
+                'enrollment_year' => (int) ($data['enrollment_year'] ?? 2026),
                 'dob' => $data['dob'] ?? null,
                 'phone' => $data['phone'] ?? null,
             ]);
@@ -199,6 +205,7 @@ class StudentController extends Controller
             ],
             'password' => ['nullable', 'string', 'min:6'],
             'class_id' => ['required', 'exists:lop_hoc,id'],
+            'enrollment_year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'dob' => ['nullable', 'date'],
             'phone' => ['nullable', 'string', 'max:20'],
         ], [
@@ -212,6 +219,9 @@ class StudentController extends Controller
             'password.min' => 'Mật khẩu mới phải có ít nhất 6 ký tự.',
             'class_id.required' => 'Vui lòng chọn lớp học.',
             'class_id.exists' => 'Lớp học đã chọn không hợp lệ.',
+            'enrollment_year.integer' => 'Năm nhập học phải là số nguyên.',
+            'enrollment_year.min' => 'Năm nhập học không hợp lệ.',
+            'enrollment_year.max' => 'Năm nhập học không hợp lệ.',
             'dob.date' => 'Ngày sinh không đúng định dạng.',
             'phone.max' => 'Số điện thoại không được vượt quá 20 ký tự.',
         ]);
@@ -232,6 +242,7 @@ class StudentController extends Controller
             $student->update([
                 'class_id' => $data['class_id'],
                 'student_code' => $data['student_code'],
+                'enrollment_year' => (int) ($data['enrollment_year'] ?? ($student->enrollment_year ?: 2026)),
                 'dob' => $data['dob'] ?? null,
                 'phone' => $data['phone'] ?? null,
             ]);

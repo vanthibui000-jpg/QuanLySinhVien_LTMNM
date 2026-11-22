@@ -163,4 +163,126 @@ class SemesterSubjectRegistrationTest extends TestCase
         $this->actingAs($admin)->delete(route('semesters.destroy', $hk1))
             ->assertSessionHasErrors('delete');
     }
+
+    public function test_subjects_have_huit_period_schedules_and_lecturers_and_registration_saves_chosen_lecturer(): void
+    {
+        $studentUser = User::where('email', 'student@gmail.com')->firstOrFail();
+
+        // Kiểm tra toàn bộ 106 môn học đều có giảng viên và khung tiết hợp lệ theo ngày 12 tiết HUIT:
+        // - Môn lý thuyết (practice_hours == 0): 1 buổi 3 tiết
+        // - Môn thực hành (practice_hours > 0): 1 buổi 5 tiết hoặc 6 tiết tùy tín chỉ
+        foreach (Subject::all() as $subject) {
+            $this->assertGreaterThanOrEqual(6, count($subject->lecturer_list), "Expected at least 6 lecturers on {$subject->subject_code}");
+            $slotKeys = array_map(
+                fn ($s) => $s['day_of_week'] . '-' . $s['start_period'] . '-' . $s['end_period'],
+                $subject->lecturer_schedules
+            );
+            $this->assertSame(count($slotKeys), count(array_unique($slotKeys)), "Duplicate lecturer sessions on {$subject->subject_code}");
+            $this->assertGreaterThanOrEqual(1, $subject->start_period);
+            $this->assertLessThanOrEqual(12, $subject->end_period);
+            $this->assertSame(
+                $subject->periods_per_session,
+                $subject->end_period - $subject->start_period + 1,
+                "Period span mismatch on {$subject->subject_code}"
+            );
+
+            if ($subject->practice_hours > 0) {
+                $this->assertContains($subject->periods_per_session, [5, 6], "Practical subject {$subject->subject_code} must be 5 or 6 periods/session");
+            } else {
+                $this->assertSame(3, $subject->periods_per_session, "Theory subject {$subject->subject_code} must be 3 periods/session");
+            }
+        }
+
+        $nnlt = Subject::where('subject_code', '0101101923')->firstOrFail();
+        $this->assertContains('PGS.TS. Vũ Thanh Nguyên', $nnlt->lecturer_list);
+        $this->assertSame(3, $nnlt->periods_per_session);
+        $this->assertSame(3, $nnlt->periods_per_week);
+
+        $thNnlt = Subject::where('subject_code', '0101101924')->firstOrFail();
+        $this->assertSame(5, $thNnlt->periods_per_session);
+
+        $knCntt = Subject::where('subject_code', '0101101922')->firstOrFail();
+        $this->assertSame(6, $knCntt->periods_per_session);
+
+        // Trang đăng ký hiển thị giảng viên, số tín chỉ và khung giờ HUIT
+        $page = $this->actingAs($studentUser)->get(route('student.registrations.index'));
+        $page->assertOk();
+        $page->assertSee('ThS. Vũ Văn Vinh');
+        $page->assertSee('3 tín chỉ');
+        $page->assertSee('07:00 – 11:45');
+
+        // Kiểm tra các giảng viên cùng dạy 1 môn phải có buổi học (Thứ / Tiết) khác nhau
+        $nnltSchedules = $nnlt->lecturer_schedules;
+        $this->assertGreaterThanOrEqual(2, count($nnltSchedules));
+        $this->assertNotSame(
+            $nnltSchedules[0]['day_of_week'] . '-' . $nnltSchedules[0]['start_period'],
+            $nnltSchedules[1]['day_of_week'] . '-' . $nnltSchedules[1]['start_period']
+        );
+
+        // Chọn giảng viên không dạy môn đó -> bị từ chối
+        $this->actingAs($studentUser)->post(route('student.registrations.store'), [
+            'subject_id' => $nnlt->id,
+            'semester' => 'HK1',
+            'lecturer_name' => 'Giảng viên Không Tồn Tại',
+        ])->assertSessionHasErrors('lecturer_name');
+
+        // Đăng ký môn GDQP-AN 1 (0101001657) với GV 1 (Thứ 2, Tiết 1-3) -> thành công
+        $gdqp = Subject::where('subject_code', '0101001657')->firstOrFail();
+        $this->actingAs($studentUser)->post(route('student.registrations.store'), [
+            'subject_id' => $gdqp->id,
+            'semester' => 'HK1',
+            'lecturer_name' => $gdqp->primary_lecturer,
+        ])->assertRedirect(route('student.registrations.index'));
+
+        // Thử đăng ký môn Nguyên lý ngôn ngữ lập trình (0101101923) với GV 1 (ThS. Vũ Văn Vinh - cũng học Thứ 2, Tiết 1-3)
+        // -> phải bị chặn vì trùng tiết với môn 0101001657!
+        $conflictRes = $this->actingAs($studentUser)->post(route('student.registrations.store'), [
+            'subject_id' => $nnlt->id,
+            'semester' => 'HK1',
+            'lecturer_name' => 'ThS. Vũ Văn Vinh',
+        ]);
+        $conflictRes->assertSessionHasErrors('schedule_conflict');
+        $this->assertStringContainsString(
+            '0101001657',
+            session('errors')->first('schedule_conflict')
+        );
+
+        // Đổi sang GV 2 của môn Nguyên lý ngôn ngữ lập trình (PGS.TS. Vũ Thanh Nguyên - học buổi khác) -> lưu thành công!
+        $this->actingAs($studentUser)->post(route('student.registrations.store'), [
+            'subject_id' => $nnlt->id,
+            'semester' => 'HK1',
+            'lecturer_name' => 'PGS.TS. Vũ Thanh Nguyên',
+        ])->assertRedirect(route('student.registrations.index'));
+
+        $this->assertDatabaseHas('dang_ky_mon_hoc', [
+            'subject_id' => $nnlt->id,
+            'semester' => 'HK1',
+            'lecturer_name' => 'PGS.TS. Vũ Thanh Nguyên',
+        ]);
+
+        // Kiểm tra Khóa học (2026 - 2030) hiển thị trên Dashboard Sinh viên và trang Lịch học (/student/schedule)
+        $dash = $this->actingAs($studentUser)->get(route('student.dashboard'));
+        $dash->assertOk();
+        $dash->assertSee('2026 - 2030');
+
+        $schedulePage = $this->actingAs($studentUser)->get(route('student.schedule.index'));
+        $schedulePage->assertOk();
+        $schedulePage->assertSee('2026 - 2030');
+        $schedulePage->assertSee('Nguyên lý ngôn ngữ lập trình');
+        $schedulePage->assertSee('PGS.TS. Vũ Thanh Nguyên');
+        $schedulePage->assertSee($nnltSchedules[1]['period_label']);
+    }
+
+    public function test_seeder_creates_15_additional_it_classrooms_with_60_students_each(): void
+    {
+        $this->assertSame(16, \App\Models\Classroom::count());
+        $this->assertSame(901, Student::count());
+
+        for ($i = 2; $i <= 16; $i++) {
+            $code = 'CNTT' . str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+            $classroom = \App\Models\Classroom::where('class_code', $code)->first();
+            $this->assertNotNull($classroom, "Missing classroom {$code}");
+            $this->assertSame(60, $classroom->students()->count(), "Expected 60 students in {$code}");
+        }
+    }
 }

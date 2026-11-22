@@ -33,21 +33,22 @@
     </div>
 @endif
 
-<!-- Bộ lọc tìm kiếm sinh viên -->
+<!-- Bộ lọc tìm kiếm sinh viên (tự động lọc khi chọn lớp hoặc gõ tìm kiếm) -->
 <div class="uni-card p-3 mb-4">
-    <form method="GET" action="{{ route('students.index') }}" class="row g-2 align-items-center">
-        <div class="col-md-5">
+    <form id="studentFilterForm" method="GET" action="{{ route('students.index') }}" class="row g-2 align-items-center">
+        <div class="col-md-7">
             <div class="input-group">
                 <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
-                <input type="text"
+                <input type="search"
+                       id="studentKeywordInput"
                        name="keyword"
                        class="form-control"
                        value="{{ request('keyword') }}"
-                       placeholder="Tìm theo Mã SV, Họ tên hoặc Email...">
+                       placeholder="Tìm theo Mã SV, Họ tên hoặc Email (gõ hoặc nhấn Enter)...">
             </div>
         </div>
-        <div class="col-md-4">
-            <select name="class_id" class="form-select">
+        <div class="col-md-5">
+            <select name="class_id" class="form-select" onchange="this.form.submit()">
                 <option value="">-- Tất cả lớp học --</option>
                 @foreach($classrooms as $classroom)
                     <option value="{{ $classroom->id }}" @selected(request('class_id') == $classroom->id)>
@@ -55,12 +56,6 @@
                     </option>
                 @endforeach
             </select>
-        </div>
-        <div class="col-md-3 d-flex gap-2">
-            <button type="submit" class="btn btn-primary flex-grow-1">
-                <i class="bi bi-funnel me-1"></i> Lọc dữ liệu
-            </button>
-            <a href="{{ route('students.index') }}" class="btn btn-light border">Đặt lại</a>
         </div>
     </form>
 </div>
@@ -103,6 +98,9 @@
                             @else
                                 <span class="text-muted small">Chưa phân lớp</span>
                             @endif
+                            <div class="small text-dark fw-semibold mt-1">
+                                <i class="bi bi-mortarboard text-primary me-1"></i>Khóa: {{ $student->academic_course }} ({{ $student->semester_range_for_cohort }})
+                            </div>
                         </td>
                         <td>{{ $student->dob ? $student->dob->format('d/m/Y') : '-' }}</td>
                         <td>{{ $student->phone ?: '-' }}</td>
@@ -185,6 +183,10 @@
                             <div class="fw-semibold text-dark">{{ $student->classroom?->name ?? '-' }}</div>
                         </div>
                         <div class="col-6">
+                            <div class="text-muted">Khóa học (Niên khóa)</div>
+                            <div class="fw-semibold text-primary">{{ $student->academic_course }} (Năm {{ $student->current_study_year }} · {{ $student->semester_range_for_cohort }})</div>
+                        </div>
+                        <div class="col-6">
                             <div class="text-muted">Ngày sinh</div>
                             <div class="fw-semibold text-dark">{{ $student->dob ? $student->dob->format('d/m/Y') : 'Chưa cập nhật' }}</div>
                         </div>
@@ -217,3 +219,21 @@
     </div>
 @endforeach
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const form = document.getElementById('studentFilterForm');
+        const input = document.getElementById('studentKeywordInput');
+        if (!form || !input) return;
+
+        let timer = null;
+        input.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                form.submit();
+            }, 450);
+        });
+    })();
+</script>
+@endpush

@@ -92,7 +92,7 @@
                                    required>
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label for="password" class="form-label fw-semibold small">
                                 Mật khẩu {{ $editing ? '(Để trống nếu không đổi)' : '' }}
                                 @if(!$editing)<span class="text-danger">*</span>@endif
@@ -106,6 +106,19 @@
                         </div>
 
                         <div class="col-md-3">
+                            <label for="enrollment_year" class="form-label fw-semibold small">Năm nhập học (Khóa 4 năm)</label>
+                            <input type="number"
+                                   id="enrollment_year"
+                                   name="enrollment_year"
+                                   min="2000"
+                                   max="2100"
+                                   class="form-control @error('enrollment_year') is-invalid @enderror"
+                                   value="{{ old('enrollment_year', $student->enrollment_year ?? 2026) }}"
+                                   placeholder="2026">
+                            <div class="form-text">VD: 2026 → Khóa 2026 - 2030</div>
+                        </div>
+
+                        <div class="col-md-2">
                             <label for="dob" class="form-label fw-semibold small">Ngày sinh</label>
                             <input type="date"
                                    id="dob"

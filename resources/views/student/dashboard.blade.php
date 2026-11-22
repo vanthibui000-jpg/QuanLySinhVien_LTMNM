@@ -21,6 +21,7 @@
                         <div class="small text-light opacity-75 d-flex flex-wrap gap-3">
                             <span><i class="bi bi-upc-scan me-1"></i>Mã SV: <strong>{{ $user->student->student_code }}</strong></span>
                             <span><i class="bi bi-building me-1"></i>Lớp: <strong>{{ $user->student->classroom?->class_code ?? 'Chưa phân lớp' }} ({{ $user->student->classroom?->name }})</strong></span>
+                            <span><i class="bi bi-mortarboard me-1"></i>Khóa học: <strong>{{ $user->student->academic_course }} (Năm {{ $user->student->current_study_year }} · {{ $user->student->semester_range_for_cohort }})</strong></span>
                             <span><i class="bi bi-envelope me-1"></i>{{ $user->email }}</span>
                         </div>
                     </div>
@@ -29,6 +30,9 @@
             <div class="col-md-4 text-md-end">
                 <a href="{{ route('student.registrations.index') }}" class="btn btn-primary btn-sm px-3 me-1">
                     <i class="bi bi-journal-plus me-1"></i> Đăng ký Môn học
+                </a>
+                <a href="{{ route('student.schedule.index') }}" class="btn btn-outline-light btn-sm px-3 me-1">
+                    <i class="bi bi-calendar3-week me-1"></i> Lịch học
                 </a>
                 <a href="{{ route('student.attendances.index') }}" class="btn btn-outline-light btn-sm px-3">
                     <i class="bi bi-calendar2-check me-1"></i> Điểm danh
@@ -214,13 +218,17 @@
                         @method('PUT')
 
                         <div class="row g-3">
-                            <div class="col-6">
+                            <div class="col-4">
                                 <label class="form-label small fw-semibold text-muted">Mã sinh viên</label>
                                 <input type="text" class="form-control bg-light" value="{{ $user->student->student_code }}" disabled>
                             </div>
-                            <div class="col-6">
+                            <div class="col-4">
                                 <label class="form-label small fw-semibold text-muted">Lớp học</label>
                                 <input type="text" class="form-control bg-light" value="{{ $user->student->classroom?->class_code }}" disabled>
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold text-muted">Khóa học</label>
+                                <input type="text" class="form-control bg-light" value="{{ $user->student->academic_course }}" disabled>
                             </div>
 
                             <div class="col-12">

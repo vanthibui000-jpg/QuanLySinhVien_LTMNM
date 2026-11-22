@@ -250,4 +250,77 @@ class StudentPortalController extends Controller
 
         return view('student.announcements', compact('announcements'));
     }
+
+    /**
+     * 6. Trang Lịch học / Thời khóa biểu theo tuần của Sinh viên (Khung 12 tiết ban ngày HUIT).
+     */
+    public function schedule(Request $request)
+    {
+        $student = Auth::user()->student;
+
+        if (!$student) {
+            return redirect()->route('student.dashboard')->withErrors([
+                'profile' => 'Tài khoản của bạn chưa có hồ sơ sinh viên.',
+            ]);
+        }
+
+        $student->load(['user', 'classroom']);
+
+        $semesters = Semester::orderBy('code')->get();
+        $openSemester = $semesters->firstWhere('is_registration_open', true);
+
+        $selectedSemester = $request->filled('semester')
+            ? trim((string) $request->input('semester'))
+            : ($openSemester?->code ?? ($semesters->first()?->code ?? 'HK1'));
+
+        $query = $student->courseRegistrations()
+            ->with(['subject', 'semesterInfo'])
+            ->where('semester', $selectedSemester);
+
+        if (in_array($request->input('status'), ['approved', 'pending'], true)) {
+            $query->where('status', $request->input('status'));
+        }
+
+        $registrations = $query->get()
+            ->filter(fn ($r) => $r->subject !== null)
+            ->sortBy([
+                fn ($a, $b) => $a->effective_schedule['day_of_week'] <=> $b->effective_schedule['day_of_week'],
+                fn ($a, $b) => $a->effective_schedule['start_period'] <=> $b->effective_schedule['start_period'],
+            ])
+            ->values();
+
+        $days = [
+            2 => 'Thứ 2',
+            3 => 'Thứ 3',
+            4 => 'Thứ 4',
+            5 => 'Thứ 5',
+            6 => 'Thứ 6',
+            7 => 'Thứ 7',
+        ];
+
+        $timetable = [];
+        foreach (array_keys($days) as $dayNum) {
+            $dayRegs = $registrations->filter(fn ($r) => $r->effective_schedule['day_of_week'] === $dayNum);
+            $timetable[$dayNum] = [
+                'morning' => $dayRegs->filter(fn ($r) => $r->effective_schedule['start_period'] <= 6)->values(),
+                'afternoon' => $dayRegs->filter(fn ($r) => $r->effective_schedule['start_period'] >= 7)->values(),
+            ];
+        }
+
+        $summary = [
+            'subjects_count' => $registrations->count(),
+            'total_credits' => $registrations->sum(fn ($r) => $r->subject?->credits ?? 0),
+            'total_periods_per_week' => $registrations->sum(fn ($r) => $r->subject?->periods_per_week ?? 0),
+        ];
+
+        return view('student.schedule', compact(
+            'student',
+            'semesters',
+            'selectedSemester',
+            'registrations',
+            'days',
+            'timetable',
+            'summary'
+        ));
+    }
 }

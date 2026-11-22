@@ -77,6 +77,12 @@
         <span class="nav-label">Đăng ký môn học</span>
     </a>
 
+    <a href="{{ route('student.schedule.index') }}"
+       class="uni-nav-link {{ request()->routeIs('student.schedule.*') ? 'active' : '' }}">
+        <i class="bi bi-calendar3-week"></i>
+        <span class="nav-label">Lịch học</span>
+    </a>
+
     <a href="{{ route('student.attendances.index') }}"
        class="uni-nav-link {{ request()->routeIs('student.attendances.*') ? 'active' : '' }}">
         <i class="bi bi-calendar2-check"></i>

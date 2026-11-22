@@ -81,6 +81,9 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::post('/registrations', [CourseRegistrationController::class, 'studentStore'])->name('registrations.store');
     Route::delete('/registrations/{registration}', [CourseRegistrationController::class, 'studentDestroy'])->name('registrations.destroy');
 
+    // Sinh viên xem lịch học / thời khóa biểu theo tuần
+    Route::get('/schedule', [StudentPortalController::class, 'schedule'])->name('schedule.index');
+
     // Sinh viên tra cứu điểm danh
     Route::get('/attendances', [StudentPortalController::class, 'attendances'])->name('attendances.index');
 

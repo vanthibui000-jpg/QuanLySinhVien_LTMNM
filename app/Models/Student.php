@@ -16,12 +16,13 @@ class Student extends Model
         'user_id',
         'class_id',
         'student_code',
+        'enrollment_year',
         'dob',
         'phone',
     ];
 
     /**
-     * Ép kiểu dữ liệu cho ngày sinh (dob).
+     * Ép kiểu dữ liệu cho ngày sinh (dob) và năm nhập học.
      *
      * @return array<string, string>
      */
@@ -29,7 +30,49 @@ class Student extends Model
     {
         return [
             'dob' => 'date',
+            'enrollment_year' => 'integer',
         ];
+    }
+
+    /**
+     * Năm tốt nghiệp dự kiến (hệ đào tạo 4 năm = 8 học kỳ).
+     */
+    public function getGraduationYearAttribute(): int
+    {
+        return ($this->enrollment_year ?: 2026) + 4;
+    }
+
+    /**
+     * Chuỗi niên khóa / khóa học (VD: "2026 - 2030").
+     */
+    public function getAcademicCourseAttribute(): string
+    {
+        $start = $this->enrollment_year ?: 2026;
+
+        return "{$start} - " . ($start + 4);
+    }
+
+    /**
+     * Năm học thứ mấy của sinh viên dựa trên năm nhập học (Năm 1 -> Năm 4).
+     */
+    public function getCurrentStudyYearAttribute(): int
+    {
+        $start = $this->enrollment_year ?: 2026;
+        $diff = (int) now()->year - $start + 1;
+
+        return max(1, min(4, $diff));
+    }
+
+    /**
+     * Cặp học kỳ tương ứng với năm học hiện tại của khóa (VD: Năm 1 -> "HK1 - HK2").
+     */
+    public function getSemesterRangeForCohortAttribute(): string
+    {
+        $year = $this->current_study_year;
+        $hkOdd = ($year - 1) * 2 + 1;
+        $hkEven = $hkOdd + 1;
+
+        return "HK{$hkOdd} - HK{$hkEven}";
     }
 
     /**
