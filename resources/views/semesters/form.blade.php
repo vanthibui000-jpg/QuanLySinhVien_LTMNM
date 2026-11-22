@@ -74,7 +74,8 @@
                     <div class="form-check form-switch mb-4">
                         <input class="form-check-input" type="checkbox" role="switch" id="is_registration_open" name="is_registration_open" value="1"
                                @checked(old('is_registration_open', $semester->is_registration_open))>
-                        <label class="form-check-label small fw-semibold" for="is_registration_open">Mở đăng ký môn học cho sinh viên</label>
+                        <label class="form-check-label small fw-semibold" for="is_registration_open">Mở đăng ký môn học cho sinh viên (học kỳ hiện tại)</label>
+                        <div class="form-text">Tại một thời điểm chỉ mở duy nhất 1 học kỳ — bật tùy chọn này sẽ tự động khóa các học kỳ khác.</div>
                     </div>
 
                     <div class="d-flex justify-content-end gap-2 pt-2 border-top">

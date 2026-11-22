@@ -28,28 +28,28 @@
     </div>
 @endif
 
-<!-- Bước 1: Chọn môn học và học kỳ -->
+<!-- Bước 1: Chọn học kỳ và môn học -->
 <div class="uni-card p-3 mb-4">
     <form method="GET" action="{{ route('grades.create') }}" class="row g-3 align-items-end">
-        <div class="col-md-6">
-            <label class="form-label fw-semibold small">Chọn Môn học <span class="text-danger">*</span></label>
-            <select name="subject_id" class="form-select" required>
-                @foreach($subjects as $sub)
-                    <option value="{{ $sub->id }}" @selected($selectedSubjectId == $sub->id)>
-                        {{ $sub->subject_code }} - {{ $sub->name }} ({{ $sub->credits }} tín chỉ)
-                    </option>
-                @endforeach
-            </select>
-        </div>
-
         <div class="col-md-3">
-            <label class="form-label fw-semibold small">Học kỳ <span class="text-danger">*</span></label>
-            <select name="semester" class="form-select" required>
+            <label for="gradeEntrySemester" class="form-label fw-semibold small">Học kỳ <span class="text-danger">*</span></label>
+            <select id="gradeEntrySemester" name="semester" class="form-select" required>
                 @forelse($semesters as $sem)
                     <option value="{{ $sem }}" @selected($selectedSemester === $sem)>{{ $sem }}</option>
                 @empty
                     <option value="">-- Chưa có học kỳ --</option>
                 @endforelse
+            </select>
+        </div>
+
+        <div class="col-md-6">
+            <label for="gradeEntrySubject" class="form-label fw-semibold small">Chọn Môn học theo học kỳ <span class="text-danger">*</span></label>
+            <select id="gradeEntrySubject" name="subject_id" class="form-select" data-selected="{{ $selectedSubjectId }}" required>
+                @foreach($subjects as $sub)
+                    <option value="{{ $sub->id }}" @selected($selectedSubjectId == $sub->id)>
+                        {{ $sub->subject_code }} - {{ $sub->name }} ({{ $sub->credits }} tín chỉ)
+                    </option>
+                @endforeach
             </select>
         </div>
 
@@ -138,6 +138,24 @@
 
 @push('scripts')
 <script>
+    (function () {
+        const subjectsBySemester = @json($subjectsBySemester);
+        const semSelect = document.getElementById('gradeEntrySemester');
+        const subSelect = document.getElementById('gradeEntrySubject');
+        if (semSelect && subSelect) {
+            semSelect.addEventListener('change', function () {
+                const list = subjectsBySemester[semSelect.value] || [];
+                subSelect.innerHTML = '';
+                list.forEach(function (item) {
+                    const opt = document.createElement('option');
+                    opt.value = item.id;
+                    opt.textContent = item.label;
+                    subSelect.appendChild(opt);
+                });
+            });
+        }
+    })();
+
     // Xem trước điểm tổng kết ngay khi nhập (máy chủ vẫn tính lại khi lưu)
     document.querySelectorAll('.grade-row').forEach(function (row) {
         const inputs = row.querySelectorAll('.score-input');

@@ -10,7 +10,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h4 class="fw-bold text-dark mb-1">Danh mục Môn học</h4>
-        <p class="text-muted small mb-0">Quản lý học phần, số tín chỉ và thống kê số lượng sinh viên đăng ký</p>
+        <p class="text-muted small mb-0">Quản lý học phần theo từng học kỳ, số tín chỉ và thống kê số lượt đăng ký ({{ $subjects->total() }} học phần)</p>
     </div>
     <a href="{{ route('subjects.create') }}" class="btn btn-primary">
         <i class="bi bi-plus-lg me-1"></i> Thêm môn học
@@ -28,10 +28,10 @@
     </div>
 @endif
 
-<!-- Thanh tìm kiếm môn học -->
+<!-- Thanh tìm kiếm & lọc môn học theo học kỳ -->
 <div class="uni-card p-3 mb-4">
     <form method="GET" action="{{ route('subjects.index') }}" class="row g-2 align-items-center">
-        <div class="col-md-8 col-lg-9">
+        <div class="col-md-5 col-lg-6">
             <div class="input-group">
                 <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
                 <input type="text"
@@ -41,9 +41,19 @@
                        placeholder="Tìm kiếm theo mã học phần hoặc tên môn học...">
             </div>
         </div>
+        <div class="col-md-3 col-lg-3">
+            <select name="semester" class="form-select">
+                <option value="">-- Tất cả học kỳ --</option>
+                @foreach($semesters as $sem)
+                    <option value="{{ $sem->code }}" @selected(request('semester') === $sem->code)>
+                        {{ $sem->code }} - {{ $sem->name }}{{ $sem->is_registration_open ? ' (Đang mở)' : '' }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
         <div class="col-md-4 col-lg-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary flex-grow-1">
-                <i class="bi bi-funnel me-1"></i> Tìm kiếm
+                <i class="bi bi-funnel me-1"></i> Lọc / Tìm
             </button>
             <a href="{{ route('subjects.index') }}" class="btn btn-light border">Đặt lại</a>
         </div>
@@ -57,10 +67,11 @@
             <thead>
                 <tr>
                     <th style="width: 70px;">ID</th>
-                    <th style="width: 160px;">Mã học phần</th>
+                    <th style="width: 140px;">Mã học phần</th>
                     <th>Tên môn học</th>
-                    <th style="width: 130px;" class="text-center">Số tín chỉ</th>
-                    <th style="width: 160px;" class="text-center">Lượt đăng ký</th>
+                    <th style="width: 130px;" class="text-center">Học kỳ</th>
+                    <th style="width: 110px;" class="text-center">Số tín chỉ</th>
+                    <th style="width: 140px;" class="text-center">Lượt đăng ký</th>
                     <th style="width: 170px;" class="text-end">Thao tác</th>
                 </tr>
             </thead>
@@ -70,6 +81,15 @@
                         <td class="text-muted">#{{ $subject->id }}</td>
                         <td><span class="code-badge">{{ $subject->subject_code }}</span></td>
                         <td class="fw-semibold text-dark">{{ $subject->name }}</td>
+                        <td class="text-center">
+                            @if($subject->semester)
+                                <span class="badge {{ $subject->semesterInfo?->is_registration_open ? 'bg-success-subtle text-success-emphasis border border-success-subtle' : 'bg-light text-dark border' }} px-2 py-1">
+                                    {{ $subject->semester }}
+                                </span>
+                            @else
+                                <span class="text-muted small">-</span>
+                            @endif
+                        </td>
                         <td class="text-center">
                             <span class="badge bg-light text-dark border px-2 py-1">{{ $subject->credits }} TC</span>
                         </td>
@@ -94,7 +114,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6">
+                        <td colspan="7">
                             <x-empty-state
                                 icon="bi-journal-x"
                                 title="Chưa có môn học nào"

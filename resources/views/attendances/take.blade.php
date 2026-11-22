@@ -28,12 +28,23 @@
     </div>
 @endif
 
-<!-- Bước 1: Chọn môn học và ngày điểm danh để tải danh sách sinh viên -->
+<!-- Bước 1: Chọn học kỳ, môn học và ngày điểm danh để tải danh sách sinh viên -->
 <div class="uni-card p-3 mb-4">
     <form method="GET" action="{{ route('attendances.create') }}" class="row g-3 align-items-end">
-        <div class="col-md-6">
-            <label class="form-label fw-semibold small">Chọn Môn học <span class="text-danger">*</span></label>
-            <select name="subject_id" class="form-select" required>
+        <div class="col-md-2">
+            <label for="attendanceSemester" class="form-label fw-semibold small">Học kỳ <span class="text-danger">*</span></label>
+            <select id="attendanceSemester" name="semester" class="form-select" required>
+                @foreach($semesters as $sem)
+                    <option value="{{ $sem->code }}" @selected($selectedSemester === $sem->code)>
+                        {{ $sem->code }}{{ $sem->is_registration_open ? ' (Mở)' : '' }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="col-md-5">
+            <label for="attendanceSubject" class="form-label fw-semibold small">Chọn Môn học theo học kỳ <span class="text-danger">*</span></label>
+            <select id="attendanceSubject" name="subject_id" class="form-select" required>
                 @foreach($subjects as $sub)
                     <option value="{{ $sub->id }}" @selected($selectedSubjectId == $sub->id)>
                         {{ $sub->subject_code }} - {{ $sub->name }} ({{ $sub->credits }} tín chỉ)
@@ -42,7 +53,7 @@
             </select>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-md-2">
             <label class="form-label fw-semibold small">Ngày điểm danh <span class="text-danger">*</span></label>
             <input type="date" name="date" class="form-control" value="{{ $selectedDate }}" required>
         </div>
@@ -162,3 +173,25 @@
     </div>
 @endif
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const subjectsBySemester = @json($subjectsBySemester);
+        const semSelect = document.getElementById('attendanceSemester');
+        const subSelect = document.getElementById('attendanceSubject');
+        if (!semSelect || !subSelect) return;
+
+        semSelect.addEventListener('change', function () {
+            const list = subjectsBySemester[semSelect.value] || [];
+            subSelect.innerHTML = '';
+            list.forEach(function (item) {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.textContent = item.label;
+                subSelect.appendChild(opt);
+            });
+        });
+    })();
+</script>
+@endpush

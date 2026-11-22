@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ class AttendanceController extends Controller
      */
     public function index(Request $request)
     {
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::orderBy('semester')->orderBy('subject_code')->get();
 
         $query = Attendance::with(['student.user', 'student.classroom', 'subject'])
             ->orderBy('date', 'desc')
@@ -59,12 +60,38 @@ class AttendanceController extends Controller
     }
 
     /**
-     * 2. Mở màn hình điểm danh theo Môn học và Ngày học.
+     * 2. Mở màn hình điểm danh theo Học kỳ, Môn học và Ngày học.
      */
     public function create(Request $request)
     {
-        $subjects = Subject::orderBy('subject_code')->get();
-        $selectedSubjectId = $request->integer('subject_id') ?: ($subjects->first()?->id);
+        $semesters = Semester::orderBy('code')->get();
+        $allSubjects = Subject::orderBy('semester')->orderBy('subject_code')->get();
+
+        $requestedSubject = $request->integer('subject_id')
+            ? $allSubjects->firstWhere('id', $request->integer('subject_id'))
+            : null;
+
+        $defaultSemester = $semesters->firstWhere('is_registration_open', true)?->code
+            ?? $semesters->first()?->code
+            ?? '';
+
+        $selectedSemester = $request->filled('semester')
+            ? trim((string) $request->input('semester'))
+            : ($requestedSubject?->semester ?? $defaultSemester);
+
+        $subjects = $selectedSemester !== ''
+            ? $allSubjects->where('semester', $selectedSemester)->values()
+            : $allSubjects;
+
+        $selectedSubjectId = ($requestedSubject && $subjects->contains('id', $requestedSubject->id))
+            ? $requestedSubject->id
+            : ($subjects->first()?->id);
+
+        $subjectsBySemester = $allSubjects->groupBy('semester')->map(fn ($group) => $group->map(fn ($s) => [
+            'id' => $s->id,
+            'label' => "{$s->subject_code} - {$s->name} ({$s->credits} tín chỉ)",
+        ])->values());
+
         $selectedDate = $request->input('date', now()->format('Y-m-d'));
 
         $students = collect();
@@ -97,7 +124,10 @@ class AttendanceController extends Controller
         }
 
         return view('attendances.take', compact(
+            'semesters',
+            'selectedSemester',
             'subjects',
+            'subjectsBySemester',
             'selectedSubjectId',
             'selectedDate',
             'students',

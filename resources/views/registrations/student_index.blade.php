@@ -39,39 +39,52 @@
 <div class="uni-card mb-4">
     <div class="uni-card-header bg-light">
         <h6 class="fw-bold mb-0"><i class="bi bi-journal-plus text-primary me-2"></i>Chọn Học phần Đăng ký mới</h6>
+        @if($currentSemester)
+            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-1">
+                Đang mở: {{ $currentSemester->code }} ({{ $subjects->count() }} môn)
+            </span>
+        @else
+            <span class="badge bg-secondary-subtle text-secondary-emphasis border px-3 py-1">
+                Đang khóa đăng ký
+            </span>
+        @endif
     </div>
     <div class="p-4">
-        <form method="POST" action="{{ route('student.registrations.store') }}" class="row g-3 align-items-end">
-            @csrf
-            <div class="col-md-6">
-                <label for="subject_id" class="form-label fw-semibold small">Môn học <span class="text-danger">*</span></label>
-                <select id="subject_id" name="subject_id" class="form-select" required>
-                    <option value="">-- Chọn học phần muốn đăng ký --</option>
-                    @foreach($subjects as $subject)
-                        <option value="{{ $subject->id }}" @selected(old('subject_id') == $subject->id)>
-                            {{ $subject->subject_code }} - {{ $subject->name }} ({{ $subject->credits }} tín chỉ)
+        @if($currentSemester)
+            <form method="POST" action="{{ route('student.registrations.store') }}" class="row g-3 align-items-end">
+                @csrf
+                <div class="col-md-6">
+                    <label for="subject_id" class="form-label fw-semibold small">Môn học mở trong {{ $currentSemester->code }} <span class="text-danger">*</span></label>
+                    <select id="subject_id" name="subject_id" class="form-select" required>
+                        <option value="">-- Chọn học phần muốn đăng ký --</option>
+                        @foreach($subjects as $subject)
+                            <option value="{{ $subject->id }}" @selected(old('subject_id') == $subject->id)>
+                                {{ $subject->subject_code }} - {{ $subject->name }} ({{ $subject->credits }} tín chỉ)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label for="semester" class="form-label fw-semibold small">Học kỳ hiện tại <span class="text-danger">*</span></label>
+                    <select id="semester" name="semester" class="form-select" required>
+                        <option value="{{ $currentSemester->code }}" selected>
+                            {{ $currentSemester->code }} - {{ $currentSemester->name }}
                         </option>
-                    @endforeach
-                </select>
-            </div>
+                    </select>
+                </div>
 
-            <div class="col-md-3">
-                <label for="semester" class="form-label fw-semibold small">Học kỳ <span class="text-danger">*</span></label>
-                <select id="semester" name="semester" class="form-select" required>
-                    @forelse($openSemesters as $sem)
-                        <option value="{{ $sem->code }}" @selected(old('semester') === $sem->code)>{{ $sem->code }} - {{ $sem->name }}</option>
-                    @empty
-                        <option value="">-- Hiện không có học kỳ mở đăng ký --</option>
-                    @endforelse
-                </select>
+                <div class="col-md-3 d-grid">
+                    <button type="submit" class="btn btn-primary" @disabled($subjects->isEmpty())>
+                        <i class="bi bi-send-check me-1"></i> Gửi đăng ký
+                    </button>
+                </div>
+            </form>
+        @else
+            <div class="text-muted small mb-0">
+                <i class="bi bi-lock-fill me-1"></i> Hiện chưa có học kỳ nào mở đăng ký môn học. Vui lòng quay lại khi Phòng Đào tạo mở đợt đăng ký.
             </div>
-
-            <div class="col-md-3 d-grid">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-send-check me-1"></i> Gửi đăng ký
-                </button>
-            </div>
-        </form>
+        @endif
     </div>
 </div>
 

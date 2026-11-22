@@ -10,7 +10,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h4 class="fw-bold text-dark mb-1">Quản lý Học kỳ</h4>
-        <p class="text-muted small mb-0">Tạo học kỳ, thời gian học và mở / khóa đăng ký môn học cho sinh viên</p>
+        <p class="text-muted small mb-0">Tạo học kỳ và mở đăng ký cho 1 học kỳ hiện tại (mở học kỳ mới sẽ tự động khóa các học kỳ khác; sinh viên chỉ thấy các môn thuộc học kỳ đang mở)</p>
     </div>
     <a href="{{ route('semesters.create') }}" class="btn btn-primary">
         <i class="bi bi-plus-lg me-1"></i> Thêm học kỳ
@@ -36,6 +36,7 @@
                     <th style="width: 140px;">Mã học kỳ</th>
                     <th>Tên học kỳ</th>
                     <th class="text-center" style="width: 200px;">Thời gian</th>
+                    <th class="text-center" style="width: 110px;">Số môn học</th>
                     <th class="text-center" style="width: 110px;">Lượt ĐK</th>
                     <th class="text-center" style="width: 110px;">Bản ghi điểm</th>
                     <th class="text-center" style="width: 170px;">Đăng ký môn</th>
@@ -49,6 +50,13 @@
                         <td class="fw-semibold text-dark">{{ $sem->name }}</td>
                         <td class="text-center small">
                             {{ $sem->start_date?->format('d/m/Y') ?? '?' }} đến {{ $sem->end_date?->format('d/m/Y') ?? '?' }}
+                        </td>
+                        <td class="text-center">
+                            <a href="{{ route('subjects.index', ['semester' => $sem->code]) }}"
+                               class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle text-decoration-none px-3 py-1"
+                               title="Xem danh sách môn học của {{ $sem->code }}">
+                                {{ $sem->subjects_count }} môn
+                            </a>
                         </td>
                         <td class="text-center">{{ $sem->course_registrations_count }}</td>
                         <td class="text-center">{{ $sem->grades_count }}</td>
@@ -83,7 +91,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7">
+                        <td colspan="8">
                             <x-empty-state
                                 icon="bi-calendar-range"
                                 title="Chưa có học kỳ"

@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Subject extends Model
@@ -15,6 +17,7 @@ class Subject extends Model
         'subject_code',
         'name',
         'credits',
+        'semester',
     ];
 
     /**
@@ -27,6 +30,22 @@ class Subject extends Model
         return [
             'credits' => 'integer',
         ];
+    }
+
+    /**
+     * Lọc các môn học thuộc một học kỳ cụ thể.
+     */
+    public function scopeForSemester(Builder $query, string $semesterCode): Builder
+    {
+        return $query->where('semester', $semesterCode);
+    }
+
+    /**
+     * Quan hệ N-1: Môn học thuộc về một học kỳ (liên kết qua cột semester -> hoc_ky.code).
+     */
+    public function semesterInfo(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class, 'semester', 'code');
     }
 
     /**

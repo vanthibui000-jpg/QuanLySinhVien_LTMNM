@@ -59,7 +59,7 @@
                 <option value="">-- Tất cả môn học --</option>
                 @foreach($subjects as $sub)
                     <option value="{{ $sub->id }}" @selected(request('subject_id') == $sub->id)>
-                        {{ $sub->subject_code }} - {{ $sub->name }}
+                        [{{ $sub->semester ?? '?' }}] {{ $sub->subject_code }} - {{ $sub->name }}
                     </option>
                 @endforeach
             </select>

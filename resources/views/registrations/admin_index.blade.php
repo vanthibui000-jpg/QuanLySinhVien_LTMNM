@@ -35,9 +35,16 @@
             <h6 class="fw-bold mb-0"><i class="bi bi-journal-plus me-2"></i>Thêm mới Đăng ký Môn học cho Sinh viên</h6>
         </div>
         <div class="p-4">
+            @php
+                $defaultAdminSemester = old('semester', $currentSemester?->code);
+                $subjectsBySemester = $subjects->groupBy('semester')->map(fn ($group) => $group->map(fn ($s) => [
+                    'id' => $s->id,
+                    'label' => "{$s->subject_code} - {$s->name} ({$s->credits} TC)",
+                ])->values());
+            @endphp
             <form method="POST" action="{{ route('admin.registrations.store') }}" class="row g-3">
                 @csrf
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label fw-semibold small">Sinh viên <span class="text-danger">*</span></label>
                     <select name="student_id" class="form-select" required>
                         <option value="">-- Chọn sinh viên --</option>
@@ -49,23 +56,25 @@
                     </select>
                 </div>
 
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold small">Môn học <span class="text-danger">*</span></label>
-                    <select name="subject_id" class="form-select" required>
-                        <option value="">-- Chọn môn học --</option>
-                        @foreach($subjects as $sub)
-                            <option value="{{ $sub->id }}" @selected(old('subject_id') == $sub->id)>
-                                {{ $sub->subject_code }} - {{ $sub->name }} ({{ $sub->credits }} TC)
+                <div class="col-md-2">
+                    <label for="adminRegSemester" class="form-label fw-semibold small">Học kỳ <span class="text-danger">*</span></label>
+                    <select id="adminRegSemester" name="semester" class="form-select" required>
+                        @foreach($semesters as $sem)
+                            <option value="{{ $sem->code }}" @selected($defaultAdminSemester === $sem->code)>
+                                {{ $sem->code }}{{ $sem->is_registration_open ? ' (Đang mở)' : '' }}
                             </option>
                         @endforeach
                     </select>
                 </div>
 
-                <div class="col-md-2">
-                    <label class="form-label fw-semibold small">Học kỳ <span class="text-danger">*</span></label>
-                    <select name="semester" class="form-select" required>
-                        @foreach($semesters as $sem)
-                            <option value="{{ $sem->code }}" @selected(old('semester') === $sem->code)>{{ $sem->code }}</option>
+                <div class="col-md-5">
+                    <label for="adminRegSubject" class="form-label fw-semibold small">Môn học theo học kỳ <span class="text-danger">*</span></label>
+                    <select id="adminRegSubject" name="subject_id" class="form-select" data-selected="{{ old('subject_id') }}" required>
+                        <option value="">-- Chọn môn học --</option>
+                        @foreach($subjects->where('semester', $defaultAdminSemester) as $sub)
+                            <option value="{{ $sub->id }}" @selected(old('subject_id') == $sub->id)>
+                                {{ $sub->subject_code }} - {{ $sub->name }} ({{ $sub->credits }} TC)
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -96,7 +105,7 @@
                 <option value="">-- Tất cả môn học --</option>
                 @foreach($subjects as $sub)
                     <option value="{{ $sub->id }}" @selected(request('subject_id') == $sub->id)>
-                        {{ $sub->subject_code }} - {{ $sub->name }}
+                        [{{ $sub->semester ?? '?' }}] {{ $sub->subject_code }} - {{ $sub->name }}
                     </option>
                 @endforeach
             </select>
@@ -219,3 +228,34 @@
     @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const subjectsBySemester = @json($subjectsBySemester);
+        const semSelect = document.getElementById('adminRegSemester');
+        const subSelect = document.getElementById('adminRegSubject');
+        if (!semSelect || !subSelect) return;
+
+        function populateSubjects(keepSelected) {
+            const sem = semSelect.value;
+            const list = subjectsBySemester[sem] || [];
+            const prev = keepSelected ? subSelect.dataset.selected : '';
+
+            subSelect.innerHTML = '<option value="">-- Chọn môn học (' + list.length + ' môn trong ' + sem + ') --</option>';
+            list.forEach(function (item) {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.textContent = item.label;
+                if (String(item.id) === String(prev)) {
+                    opt.selected = true;
+                }
+                subSelect.appendChild(opt);
+            });
+        }
+
+        populateSubjects(true);
+        semSelect.addEventListener('change', function () { populateSubjects(false); });
+    })();
+</script>
+@endpush

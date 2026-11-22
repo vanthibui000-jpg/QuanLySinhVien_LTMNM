@@ -19,7 +19,7 @@ class GradeController extends Controller
      */
     private function semesterOptions()
     {
-        return Semester::orderByDesc('start_date')->orderByDesc('id')->pluck('code');
+        return Semester::orderBy('code')->pluck('code');
     }
 
     /**
@@ -131,7 +131,7 @@ class GradeController extends Controller
      */
     public function index(Request $request)
     {
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::orderBy('semester')->orderBy('subject_code')->get();
         $classrooms = Classroom::orderBy('class_code')->get();
         $semesters = $this->semesterOptions();
 
@@ -161,11 +161,24 @@ class GradeController extends Controller
      */
     public function create(Request $request)
     {
-        $subjects = Subject::orderBy('subject_code')->get();
+        $allSubjects = Subject::orderBy('semester')->orderBy('subject_code')->get();
         $semesters = $this->semesterOptions();
+        $defaultSemester = Semester::open()->orderBy('code')->value('code') ?? ($semesters->first() ?? '');
 
-        $selectedSubjectId = $request->integer('subject_id') ?: ($subjects->first()?->id);
-        $selectedSemester = trim((string) $request->input('semester', $semesters->first() ?? ''));
+        $selectedSemester = trim((string) $request->input('semester', $defaultSemester));
+        $subjects = $selectedSemester !== ''
+            ? $allSubjects->where('semester', $selectedSemester)->values()
+            : $allSubjects;
+
+        $requestedSubjectId = $request->integer('subject_id');
+        $selectedSubjectId = ($requestedSubjectId && $subjects->contains('id', $requestedSubjectId))
+            ? $requestedSubjectId
+            : ($subjects->first()?->id);
+
+        $subjectsBySemester = $allSubjects->groupBy('semester')->map(fn ($group) => $group->map(fn ($s) => [
+            'id' => $s->id,
+            'label' => "{$s->subject_code} - {$s->name} ({$s->credits} tín chỉ)",
+        ])->values());
 
         $students = collect();
         $existingGrades = collect();
@@ -188,6 +201,7 @@ class GradeController extends Controller
 
         return view('grades.entry', compact(
             'subjects',
+            'subjectsBySemester',
             'semesters',
             'selectedSubjectId',
             'selectedSemester',

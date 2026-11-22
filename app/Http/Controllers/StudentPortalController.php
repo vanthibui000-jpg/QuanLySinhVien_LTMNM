@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\Grade;
+use App\Models\Semester;
 use App\Models\Subject;
 use App\Support\ExcelExporter;
 use Illuminate\Http\Request;
@@ -119,7 +120,22 @@ class StudentPortalController extends Controller
             ]);
         }
 
-        $subjects = Subject::orderBy('name')->get();
+        // Chỉ hiển thị các môn sinh viên đã đăng ký/được điểm danh (hoặc môn của học kỳ đang mở nếu chưa có)
+        $relevantSubjectIds = $student->courseRegistrations()->pluck('subject_id')
+            ->merge($student->attendances()->pluck('subject_id'))
+            ->unique();
+
+        if ($relevantSubjectIds->isNotEmpty()) {
+            $subjects = Subject::whereIn('id', $relevantSubjectIds)
+                ->orderBy('semester')
+                ->orderBy('subject_code')
+                ->get();
+        } else {
+            $openSemesterCode = Semester::open()->orderBy('code')->value('code');
+            $subjects = $openSemesterCode
+                ? Subject::forSemester($openSemesterCode)->orderBy('subject_code')->get()
+                : collect();
+        }
 
         $query = $student->attendances()
             ->with('subject')

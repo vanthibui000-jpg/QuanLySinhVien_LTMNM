@@ -4,18 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\Semester;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class SemesterController extends Controller
 {
     /**
-     * 1. Danh sách học kỳ kèm số lượt đăng ký và số bản ghi điểm.
+     * 1. Danh sách học kỳ kèm số môn học, số lượt đăng ký và số bản ghi điểm.
      */
     public function index()
     {
-        $semesters = Semester::withCount(['courseRegistrations', 'grades'])
-            ->orderByDesc('start_date')
-            ->orderByDesc('id')
+        $semesters = Semester::withCount(['subjects', 'courseRegistrations', 'grades'])
+            ->orderBy('code')
             ->paginate(10);
 
         return view('semesters.index', compact('semesters'));
@@ -30,11 +30,19 @@ class SemesterController extends Controller
     }
 
     /**
-     * 3. Lưu học kỳ mới.
+     * 3. Lưu học kỳ mới. Nếu bật mở đăng ký thì tự động khóa các học kỳ khác.
      */
     public function store(Request $request)
     {
-        Semester::create($this->validated($request));
+        $data = $this->validated($request);
+
+        DB::transaction(function () use ($data) {
+            if ($data['is_registration_open']) {
+                Semester::closeOthers();
+            }
+
+            Semester::create($data);
+        });
 
         return redirect()->route('semesters.index')->with('success', 'Thêm học kỳ thành công!');
     }
@@ -48,35 +56,52 @@ class SemesterController extends Controller
     }
 
     /**
-     * 5. Cập nhật học kỳ. Đổi mã học kỳ sẽ tự cập nhật theo ở đăng ký môn và bảng điểm (ON UPDATE CASCADE).
+     * 5. Cập nhật học kỳ. Đổi mã học kỳ sẽ tự cập nhật theo ở môn học, đăng ký môn và bảng điểm (ON UPDATE CASCADE).
      */
     public function update(Request $request, Semester $semester)
     {
-        $semester->update($this->validated($request, $semester));
+        $data = $this->validated($request, $semester);
+
+        DB::transaction(function () use ($data, $semester) {
+            if ($data['is_registration_open']) {
+                Semester::closeOthers($semester->id);
+            }
+
+            $semester->update($data);
+        });
 
         return redirect()->route('semesters.index')->with('success', 'Cập nhật học kỳ thành công!');
     }
 
     /**
      * 6. Mở / khóa nhanh việc đăng ký môn học của học kỳ.
+     * Tại một thời điểm chỉ mở duy nhất 1 học kỳ hiện tại; mở kỳ mới sẽ tự động khóa các kỳ khác.
      */
     public function toggleRegistration(Semester $semester)
     {
-        $semester->update(['is_registration_open' => !$semester->is_registration_open]);
+        $willOpen = !$semester->is_registration_open;
 
-        return back()->with('success', $semester->is_registration_open
-            ? "Đã MỞ đăng ký môn học cho {$semester->code}."
+        DB::transaction(function () use ($semester, $willOpen) {
+            if ($willOpen) {
+                Semester::closeOthers($semester->id);
+            }
+
+            $semester->update(['is_registration_open' => $willOpen]);
+        });
+
+        return back()->with('success', $willOpen
+            ? "Đã MỞ đăng ký môn học cho {$semester->code} (các học kỳ khác đã tự động khóa)."
             : "Đã KHÓA đăng ký môn học cho {$semester->code}.");
     }
 
     /**
-     * 7. Xóa học kỳ (không cho xóa khi đã có đăng ký môn hoặc điểm).
+     * 7. Xóa học kỳ (không cho xóa khi đã có môn học, đăng ký môn hoặc điểm).
      */
     public function destroy(Semester $semester)
     {
-        if ($semester->courseRegistrations()->exists() || $semester->grades()->exists()) {
+        if ($semester->subjects()->exists() || $semester->courseRegistrations()->exists() || $semester->grades()->exists()) {
             return back()->withErrors([
-                'delete' => 'Không thể xóa học kỳ này vì đã có dữ liệu đăng ký môn học hoặc điểm.',
+                'delete' => 'Không thể xóa học kỳ này vì đang có môn học, dữ liệu đăng ký môn học hoặc điểm.',
             ]);
         }
 

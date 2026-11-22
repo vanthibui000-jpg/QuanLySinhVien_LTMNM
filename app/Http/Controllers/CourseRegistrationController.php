@@ -21,9 +21,10 @@ class CourseRegistrationController extends Controller
      */
     public function adminIndex(Request $request)
     {
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::orderBy('semester')->orderBy('subject_code')->get();
         $students = Student::with('user')->orderBy('student_code')->get();
-        $semesters = Semester::orderByDesc('start_date')->orderByDesc('id')->get();
+        $semesters = Semester::orderBy('code')->get();
+        $currentSemester = $semesters->firstWhere('is_registration_open', true) ?? $semesters->first();
 
         $query = CourseRegistration::with(['student.user', 'student.classroom', 'subject'])
             ->orderBy('id', 'desc');
@@ -45,7 +46,7 @@ class CourseRegistrationController extends Controller
 
         $registrations = $query->paginate(10)->withQueryString();
 
-        return view('registrations.admin_index', compact('registrations', 'subjects', 'students', 'semesters'));
+        return view('registrations.admin_index', compact('registrations', 'subjects', 'students', 'semesters', 'currentSemester'));
     }
 
     /**
@@ -69,6 +70,17 @@ class CourseRegistrationController extends Controller
         ]);
 
         $semester = trim($data['semester']);
+
+        // Chỉ cho phép đăng ký môn học thuộc đúng học kỳ đã chọn
+        $subjectMatchesSemester = Subject::where('id', $data['subject_id'])
+            ->where('semester', $semester)
+            ->exists();
+
+        if (!$subjectMatchesSemester) {
+            return back()->withErrors([
+                'subject_id' => 'Môn học đã chọn không thuộc học kỳ ' . $semester . '.',
+            ])->withInput();
+        }
 
         // Kiểm tra trùng đăng ký (student_id + subject_id + semester) bằng Eloquent
         $exists = CourseRegistration::where('student_id', $data['student_id'])
@@ -142,17 +154,20 @@ class CourseRegistrationController extends Controller
             ]);
         }
 
-        $subjects = Subject::orderBy('subject_code')->get();
+        // Chỉ lấy duy nhất 1 học kỳ hiện tại đang mở đăng ký và các môn học thuộc học kỳ đó
+        $currentSemester = Semester::open()->orderBy('code')->first();
+        $openSemesters = $currentSemester ? collect([$currentSemester]) : collect();
 
-        // Chỉ hiển thị các học kỳ đang mở đăng ký
-        $openSemesters = Semester::open()->orderByDesc('start_date')->orderByDesc('id')->get();
+        $subjects = $currentSemester
+            ? Subject::forSemester($currentSemester->code)->orderBy('subject_code')->get()
+            : collect();
 
         $registrations = $student->courseRegistrations()
             ->with(['subject', 'semesterInfo'])
             ->orderBy('id', 'desc')
             ->get();
 
-        return view('registrations.student_index', compact('student', 'subjects', 'registrations', 'openSemesters'));
+        return view('registrations.student_index', compact('student', 'subjects', 'registrations', 'openSemesters', 'currentSemester'));
     }
 
     /**
@@ -178,10 +193,22 @@ class CourseRegistrationController extends Controller
 
         $semester = trim($data['semester']);
 
-        // Chỉ được đăng ký khi học kỳ đang mở đăng ký
-        if (!Semester::open()->where('code', $semester)->exists()) {
+        // Chỉ được đăng ký vào duy nhất học kỳ hiện tại đang mở
+        $currentSemester = Semester::open()->orderBy('code')->first();
+        if (!$currentSemester || $currentSemester->code !== $semester) {
             return back()->withErrors([
-                'semester' => 'Học kỳ ' . $semester . ' hiện đã khóa đăng ký môn học.',
+                'semester' => 'Học kỳ ' . $semester . ' hiện không phải học kỳ đang mở đăng ký môn học.',
+            ])->withInput();
+        }
+
+        // Chỉ cho phép đăng ký các môn học thuộc đúng học kỳ hiện tại đang mở
+        $subjectInSemester = Subject::where('id', $data['subject_id'])
+            ->where('semester', $semester)
+            ->exists();
+
+        if (!$subjectInSemester) {
+            return back()->withErrors([
+                'subject_id' => 'Môn học đã chọn không mở trong học kỳ ' . $semester . '.',
             ])->withInput();
         }
 

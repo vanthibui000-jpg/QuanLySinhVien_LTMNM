@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Semester;
 use App\Models\Subject;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -9,11 +10,20 @@ use Illuminate\Validation\Rule;
 class SubjectController extends Controller
 {
     /**
-     * 1. Hiển thị danh sách môn học kèm số lượt đăng ký.
+     * 1. Hiển thị danh sách môn học theo học kỳ kèm số lượt đăng ký.
      */
     public function index(Request $request)
     {
-        $query = Subject::withCount('courseRegistrations')->orderBy('id', 'desc');
+        $semesters = Semester::orderBy('code')->get();
+
+        $query = Subject::with('semesterInfo')
+            ->withCount('courseRegistrations')
+            ->orderBy('semester')
+            ->orderBy('subject_code');
+
+        if ($request->filled('semester')) {
+            $query->where('semester', $request->input('semester'));
+        }
 
         if ($request->filled('keyword')) {
             $keyword = trim($request->input('keyword'));
@@ -23,9 +33,9 @@ class SubjectController extends Controller
             });
         }
 
-        $subjects = $query->paginate(10)->withQueryString();
+        $subjects = $query->paginate(15)->withQueryString();
 
-        return view('subjects.index', compact('subjects'));
+        return view('subjects.index', compact('subjects', 'semesters'));
     }
 
     /**
@@ -33,8 +43,11 @@ class SubjectController extends Controller
      */
     public function create()
     {
+        $semesters = Semester::orderBy('code')->get();
+
         return view('subjects.form', [
             'subject' => new Subject(),
+            'semesters' => $semesters,
         ]);
     }
 
@@ -52,6 +65,7 @@ class SubjectController extends Controller
             ],
             'name' => 'required|string|max:255',
             'credits' => 'required|integer|min:1|max:30',
+            'semester' => ['required', 'exists:hoc_ky,code'],
         ], [
             'subject_code.required' => 'Vui lòng nhập mã môn học.',
             'subject_code.max' => 'Mã môn học không được vượt quá 30 ký tự.',
@@ -61,11 +75,13 @@ class SubjectController extends Controller
             'credits.integer' => 'Số tín chỉ phải là số nguyên.',
             'credits.min' => 'Số tín chỉ tối thiểu là 1.',
             'credits.max' => 'Số tín chỉ tối đa là 30.',
+            'semester.required' => 'Vui lòng chọn học kỳ mở môn học.',
+            'semester.exists' => 'Học kỳ đã chọn không tồn tại.',
         ]);
 
         Subject::create($data);
 
-        return redirect()->route('subjects.index')
+        return redirect()->route('subjects.index', ['semester' => $data['semester']])
             ->with('success', 'Thêm môn học thành công!');
     }
 
@@ -74,7 +90,9 @@ class SubjectController extends Controller
      */
     public function edit(Subject $subject)
     {
-        return view('subjects.form', compact('subject'));
+        $semesters = Semester::orderBy('code')->get();
+
+        return view('subjects.form', compact('subject', 'semesters'));
     }
 
     /**
@@ -92,6 +110,7 @@ class SubjectController extends Controller
             ],
             'name' => 'required|string|max:255',
             'credits' => 'required|integer|min:1|max:30',
+            'semester' => ['required', 'exists:hoc_ky,code'],
         ], [
             'subject_code.required' => 'Vui lòng nhập mã môn học.',
             'subject_code.max' => 'Mã môn học không được vượt quá 30 ký tự.',
@@ -101,11 +120,19 @@ class SubjectController extends Controller
             'credits.integer' => 'Số tín chỉ phải là số nguyên.',
             'credits.min' => 'Số tín chỉ tối thiểu là 1.',
             'credits.max' => 'Số tín chỉ tối đa là 30.',
+            'semester.required' => 'Vui lòng chọn học kỳ mở môn học.',
+            'semester.exists' => 'Học kỳ đã chọn không tồn tại.',
         ]);
+
+        if ($data['semester'] !== $subject->semester && ($subject->courseRegistrations()->exists() || $subject->grades()->exists())) {
+            return back()->withErrors([
+                'semester' => 'Không thể đổi học kỳ của môn học vì đã có dữ liệu đăng ký hoặc điểm trong học kỳ cũ.',
+            ])->withInput();
+        }
 
         $subject->update($data);
 
-        return redirect()->route('subjects.index')
+        return redirect()->route('subjects.index', ['semester' => $data['semester']])
             ->with('success', 'Cập nhật môn học thành công!');
     }
 

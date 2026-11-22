@@ -64,7 +64,7 @@
                                required>
                     </div>
 
-                    <div class="mb-4">
+                    <div class="mb-3">
                         <label for="credits" class="form-label fw-semibold small">Số tín chỉ <span class="text-danger">*</span></label>
                         <input type="number"
                                id="credits"
@@ -75,6 +75,22 @@
                                value="{{ old('credits', $subject->credits) }}"
                                placeholder="Nhập số tín chỉ (1 - 30)"
                                required>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="semester" class="form-label fw-semibold small">Học kỳ mở môn <span class="text-danger">*</span></label>
+                        <select id="semester"
+                                name="semester"
+                                class="form-select @error('semester') is-invalid @enderror"
+                                required>
+                            <option value="">-- Chọn học kỳ --</option>
+                            @foreach($semesters as $sem)
+                                <option value="{{ $sem->code }}" @selected(old('semester', $subject->semester) === $sem->code)>
+                                    {{ $sem->code }} - {{ $sem->name }}{{ $sem->is_registration_open ? ' (Đang mở)' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">Môn học sẽ chỉ mở cho sinh viên đăng ký khi học kỳ tương ứng đang mở.</div>
                     </div>
 
                     <div class="d-flex justify-content-end gap-2 pt-2 border-top">

@@ -5,9 +5,7 @@ namespace Database\Seeders;
 use App\Models\Announcement;
 use App\Models\Classroom;
 use App\Models\Department;
-use App\Models\Semester;
 use App\Models\Student;
-use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -48,26 +46,8 @@ class DatabaseSeeder extends Seeder
             $classroom->update(['department_id' => $department->id]);
         }
 
-        // 1b. Tạo học kỳ mẫu
-        Semester::firstOrCreate(
-            ['code' => 'HK1-2026'],
-            [
-                'name' => 'Học kỳ 1 năm học 2026-2027',
-                'start_date' => '2026-09-01',
-                'end_date' => '2027-01-15',
-                'is_registration_open' => true,
-            ]
-        );
-
-        Semester::firstOrCreate(
-            ['code' => 'HK2-2026'],
-            [
-                'name' => 'Học kỳ 2 năm học 2026-2027',
-                'start_date' => '2027-02-15',
-                'end_date' => '2027-06-30',
-                'is_registration_open' => false,
-            ]
-        );
+        // 1b. Khởi tạo 8 học kỳ (HK1–HK8) và 106 học phần theo chương trình khung HUIT
+        $this->call(CurriculumSubjectSeeder::class);
 
         // 2. Tạo tài khoản Admin (Không tạo hồ sơ sinh viên cho Admin)
         $admin = User::firstOrCreate(
@@ -100,30 +80,13 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 5. Tạo môn học mẫu phục vụ kiểm thử Đăng ký môn học & Điểm danh
-        Subject::firstOrCreate(
-            ['subject_code' => 'LTMNM01'],
-            [
-                'name' => 'Lập trình mã nguồn mở',
-                'credits' => 3,
-            ]
-        );
-
-        Subject::firstOrCreate(
-            ['subject_code' => 'CSDL01'],
-            [
-                'name' => 'Cơ sở dữ liệu',
-                'credits' => 3,
-            ]
-        );
-    
-        // 6. Tạo thông báo mẫu
+        // 5. Tạo thông báo mẫu
         Announcement::firstOrCreate(
-            ['title' => 'Mở đăng ký môn học HK1-2026'],
+            ['title' => 'Mở đăng ký môn học HK1'],
             [
                 'user_id' => $admin->id,
-                'content' => "Nhà trường thông báo mở đăng ký môn học học kỳ 1 năm học 2026-2027.
-Sinh viên vào mục Đăng ký môn học để chọn học phần và chờ phê duyệt.",
+                'content' => "Nhà trường thông báo mở đăng ký môn học Học kỳ 1 (HK1).
+Sinh viên vào mục Đăng ký môn học để chọn các học phần thuộc học kỳ đang mở và chờ phê duyệt.",
                 'is_pinned' => true,
             ]
         );

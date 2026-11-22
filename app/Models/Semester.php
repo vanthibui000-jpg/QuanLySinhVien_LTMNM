@@ -41,6 +41,28 @@ class Semester extends Model
     }
 
     /**
+     * Khóa tất cả các học kỳ khác để đảm bảo tại một thời điểm chỉ có tối đa 1 học kỳ hiện tại đang mở.
+     */
+    public static function closeOthers(?int $exceptId = null): void
+    {
+        $query = static::where('is_registration_open', true);
+
+        if ($exceptId !== null) {
+            $query->where('id', '!=', $exceptId);
+        }
+
+        $query->update(['is_registration_open' => false]);
+    }
+
+    /**
+     * Quan hệ 1-N: Một học kỳ mở danh sách các môn học thuộc học kỳ đó (liên kết qua cột code).
+     */
+    public function subjects(): HasMany
+    {
+        return $this->hasMany(Subject::class, 'semester', 'code');
+    }
+
+    /**
      * Quan hệ 1-N: Một học kỳ có nhiều lượt đăng ký môn học (liên kết qua cột code).
      */
     public function courseRegistrations(): HasMany
