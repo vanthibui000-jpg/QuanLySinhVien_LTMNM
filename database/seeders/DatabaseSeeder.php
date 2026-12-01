@@ -34,6 +34,15 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Khoa Kinh tế']
         );
 
+        // Các khoa còn lại đã có tiền tố MSSV trong App\Support\StudentNumber
+        foreach ([
+            'CNTP' => 'Khoa Công nghệ Thực phẩm',
+            'CNHH' => 'Khoa Công nghệ Hóa học',
+            'NN' => 'Khoa Ngoại ngữ',
+        ] as $code => $name) {
+            Department::firstOrCreate(['department_code' => $code], ['name' => $name]);
+        }
+
         // 1. Tạo lớp học mẫu trước khi tạo hồ sơ sinh viên
         $classroom = Classroom::firstOrCreate(
             ['class_code' => 'CNTT01'],
@@ -85,6 +94,9 @@ class DatabaseSeeder extends Seeder
 
         // 4b. Tạo thêm 15 lớp CNTT (CNTT02 -> CNTT16), mỗi lớp 60 sinh viên (tổng 900 sinh viên)
         $this->call(ItClassroomsAndStudentsSeeder::class);
+
+        // 4c. Dữ liệu demo: đăng ký môn, điểm danh, điểm cho lớp CNTT01–CNTT03 (bỏ qua khi chạy test)
+        $this->call(DemoActivitySeeder::class);
 
         // 5. Tạo thông báo mẫu
         Announcement::firstOrCreate(

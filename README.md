@@ -80,7 +80,12 @@ php artisan serve
 
 Mở http://127.0.0.1:8000.
 
-Dữ liệu mẫu gồm 8 học kỳ (HK1 đang mở đăng ký), 106 học phần chương trình khung ngành CNTT, 16 lớp CNTT và hơn 900 sinh viên.
+Dữ liệu mẫu gồm:
+
+- 5 khoa, 8 học kỳ (HK1 đang mở đăng ký), 106 học phần chương trình khung ngành CNTT, 16 lớp CNTT, 901 sinh viên.
+- Dữ liệu demo cho lớp CNTT01–CNTT03 (121 sinh viên) trong HK1: đăng ký môn theo ca giảng viên không trùng tiết (một phần còn chờ duyệt), điểm danh hằng tuần từ đầu học kỳ, điểm của lớp CNTT01–CNTT02 đủ 3 cột, lớp CNTT03 chưa có điểm cuối kỳ. Một số sinh viên vắng quá 20% để hiện cảnh báo chuyên cần.
+
+Thay cho `--seed`, có thể import `database/sql/du_lieu_mau.sql` (chỉ gồm lệnh INSERT INTO) sau khi chạy `php artisan migrate`.
 
 ## Tài khoản dùng thử
 
