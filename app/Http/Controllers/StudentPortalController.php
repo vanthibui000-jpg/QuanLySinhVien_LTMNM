@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\Grade;
 use App\Models\Semester;
 use App\Models\Subject;
+use App\Models\User;
 use App\Support\ExcelExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,9 @@ class StudentPortalController extends Controller
      */
     public function dashboard()
     {
-        $user = Auth::user()->load([
+        /** @var User $user */
+        $user = Auth::user();
+        $user->load([
             'student.classroom',
             'student.courseRegistrations.subject',
             'student.attendances.subject',
@@ -66,6 +69,7 @@ class StudentPortalController extends Controller
      */
     public function updateProfile(Request $request)
     {
+        /** @var User $user */
         $user = Auth::user();
         $student = $user->student;
 

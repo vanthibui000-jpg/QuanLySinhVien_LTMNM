@@ -23,15 +23,6 @@
             </div>
 
             <div class="p-4">
-                @if($errors->any())
-                    <div class="alert alert-danger small py-2">
-                        <ul class="mb-0 ps-3">
-                            @foreach($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
 
                 <form method="POST"
                       action="{{ $editing ? route('students.update', $student) : route('students.store') }}"
@@ -43,15 +34,17 @@
 
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label for="student_code" class="form-label fw-semibold small">Mã sinh viên <span class="text-danger">*</span></label>
+                            <label for="student_code" class="form-label fw-semibold small">Mã sinh viên</label>
                             <input type="text"
                                    id="student_code"
-                                   name="student_code"
-                                   class="form-control @error('student_code') is-invalid @enderror"
-                                   value="{{ old('student_code', $student->student_code) }}"
-                                   placeholder="Ví dụ: SV002"
-                                   maxlength="30"
-                                   required>
+                                   class="form-control"
+                                   value="{{ $student->student_code }}"
+                                   placeholder="Tự cấp theo khoa khi lưu"
+                                   aria-describedby="student-code-help"
+                                   readonly>
+                            <div class="form-text" id="student-code-help">
+                                {{ $editing ? 'Chuyển khoa sẽ cấp MSSV mới theo khoa đến.' : 'Chọn lớp biên chế để xác định khoa cấp MSSV.' }}
+                            </div>
                         </div>
 
                         <div class="col-md-6">
@@ -68,6 +61,9 @@
                                     </option>
                                 @endforeach
                             </select>
+                            @error('class_id')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="col-md-6">

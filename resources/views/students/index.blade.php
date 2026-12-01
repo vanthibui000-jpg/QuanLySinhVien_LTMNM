@@ -22,16 +22,6 @@
     </div>
 </div>
 
-@if($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
-        <ul class="mb-0 ps-3 small">
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-@endif
 
 <!-- Bộ lọc tìm kiếm sinh viên (tự động lọc khi chọn lớp hoặc gõ tìm kiếm) -->
 <div class="uni-card p-3 mb-4">

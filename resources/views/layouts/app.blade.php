@@ -34,22 +34,6 @@
                     @include('partials.sidebar-menu')
                 </nav>
 
-                <div class="sidebar-footer">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div class="sidebar-footer-info text-truncate me-2">
-                            <div class="fw-semibold small text-dark text-truncate">{{ auth()->user()->name }}</div>
-                            <div class="text-muted text-truncate" style="font-size: 0.75rem;" title="{{ auth()->user()->email }}">
-                                {{ auth()->user()->email }}
-                            </div>
-                        </div>
-                        <form action="{{ route('logout') }}" method="POST" class="m-0">
-                            @csrf
-                            <button type="submit" class="btn btn-sm" title="Đăng xuất">
-                                <i class="bi bi-box-arrow-right"></i>
-                            </button>
-                        </form>
-                    </div>
-                </div>
             </aside>
 
             <!-- 2. OFFCANVAS SIDEBAR CHO MOBILE -->
@@ -64,18 +48,10 @@
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
                 </div>
-                <div class="offcanvas-body p-2 d-flex flex-column justify-content-between">
+                <div class="offcanvas-body p-2 d-flex flex-column">
                     <nav class="sidebar-nav">
                         @include('partials.sidebar-menu')
                     </nav>
-                    <div class="p-3 border-top">
-                        <form action="{{ route('logout') }}" method="POST" class="d-grid">
-                            @csrf
-                            <button type="submit" class="btn btn-outline-danger btn-sm">
-                                <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất ({{ auth()->user()->name }})
-                            </button>
-                        </form>
-                    </div>
                 </div>
             </div>
 
@@ -197,7 +173,7 @@
 
                         <!-- Tài khoản & Đăng xuất -->
                         <div class="dropdown">
-                            <button class="btn btn-light border-0 bg-transparent d-flex align-items-center gap-2 p-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <button class="btn btn-light border-0 bg-transparent d-flex align-items-center gap-2 p-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Tài khoản">
                                 <span class="avatar-circle">
                                     {{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
                                 </span>
@@ -241,14 +217,6 @@
 
                 <!-- MAIN CONTENT -->
                 <main class="container-fluid p-4 flex-grow-1">
-                    @if(session('success'))
-                        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm d-flex align-items-center gap-2 mb-4" role="alert">
-                            <i class="bi bi-check-circle-fill fs-5"></i>
-                            <div>{{ session('success') }}</div>
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    @endif
-
                     @yield('content')
                 </main>
 
@@ -291,7 +259,7 @@
 
             // 2. Tự động hiển thị Toast thông báo nếu có
             document.querySelectorAll('.toast').forEach(function (toastEl) {
-                const toast = new bootstrap.Toast(toastEl, { delay: 4000 });
+                const toast = new bootstrap.Toast(toastEl, { autohide: true, delay: 5000 });
                 toast.show();
             });
 

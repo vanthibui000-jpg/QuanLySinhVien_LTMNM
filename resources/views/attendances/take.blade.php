@@ -18,15 +18,6 @@
     </a>
 </div>
 
-@if($errors->any())
-    <div class="alert alert-danger border-0 shadow-sm small">
-        <ul class="mb-0 ps-3">
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
 
 <!-- Bước 1: Chọn học kỳ, môn học và ngày điểm danh để tải danh sách sinh viên -->
 <div class="uni-card p-3 mb-4">

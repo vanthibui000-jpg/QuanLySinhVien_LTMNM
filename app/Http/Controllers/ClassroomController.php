@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Classroom;
 use App\Models\Department;
+use App\Support\StudentNumber;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ClassroomController extends Controller
@@ -54,25 +56,7 @@ class ClassroomController extends Controller
      */
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'class_code' => [
-                'required',
-                'string',
-                'max:30',
-                'unique:lop_hoc,class_code',
-            ],
-            'name' => ['required', 'string', 'max:255'],
-            'department_id' => ['nullable', 'exists:khoa,id'],
-        ], [
-            'department_id.exists' => 'Khoa đã chọn không hợp lệ.',
-            'class_code.required' => 'Vui lòng nhập mã lớp học.',
-            'class_code.max' => 'Mã lớp học không được vượt quá 30 ký tự.',
-            'class_code.unique' => 'Mã lớp học này đã tồn tại trong hệ thống.',
-            'name.required' => 'Vui lòng nhập tên lớp học.',
-            'name.max' => 'Tên lớp học không được vượt quá 255 ký tự.',
-        ]);
-
-        Classroom::create($data);
+        Classroom::create($this->validated($request));
 
         return redirect()->route('classrooms.index')
             ->with('success', 'Thêm lớp học thành công!');
@@ -93,28 +77,62 @@ class ClassroomController extends Controller
      */
     public function update(Request $request, Classroom $classroom)
     {
-        $data = $request->validate([
+        $data = $this->validated($request, $classroom);
+
+        DB::transaction(function () use ($data, $classroom) {
+            $classroom = Classroom::query()->lockForUpdate()->findOrFail($classroom->id);
+            $classroom->fill($data);
+
+            if ($classroom->isDirty('department_id')) {
+                $students = $classroom->students()->orderBy('id')->lockForUpdate()->get();
+
+                if ($students->isNotEmpty()) {
+                    StudentNumber::rememberIssuedCodes(
+                        $classroom->getOriginal('department_id'),
+                        $students->pluck('student_code'),
+                    );
+                    $codes = StudentNumber::allocate($classroom->department_id, $students->count(), 'department_id');
+
+                    foreach ($students as $index => $student) {
+                        $student->update(['student_code' => $codes[$index]]);
+                    }
+                }
+            }
+
+            $classroom->save();
+        }, 5);
+
+        return redirect()->route('classrooms.index')
+            ->with('success', 'Cập nhật lớp học thành công!');
+    }
+
+    private function validated(Request $request, ?Classroom $classroom = null): array
+    {
+        $code = $request->input('class_code');
+
+        if (is_string($code) && $code !== $classroom?->class_code) {
+            $request->merge(['class_code' => strtoupper(trim($code))]);
+        }
+
+        return $request->validate([
             'class_code' => [
                 'required',
                 'string',
                 'max:30',
-                Rule::unique('lop_hoc', 'class_code')->ignore($classroom->id),
+                Rule::when($request->input('class_code') !== $classroom?->class_code, 'regex:/\A[A-Z]+\z/'),
+                Rule::unique('lop_hoc', 'class_code')->ignore($classroom?->id),
             ],
             'name' => ['required', 'string', 'max:255'],
-            'department_id' => ['nullable', 'exists:khoa,id'],
+            'department_id' => ['nullable', 'integer', 'exists:khoa,id'],
         ], [
             'department_id.exists' => 'Khoa đã chọn không hợp lệ.',
             'class_code.required' => 'Vui lòng nhập mã lớp học.',
             'class_code.max' => 'Mã lớp học không được vượt quá 30 ký tự.',
+            'class_code.regex' => 'Mã lớp học chỉ dùng chữ cái A–Z, ví dụ ATTT.',
             'class_code.unique' => 'Mã lớp học này đã tồn tại trong hệ thống.',
             'name.required' => 'Vui lòng nhập tên lớp học.',
             'name.max' => 'Tên lớp học không được vượt quá 255 ký tự.',
         ]);
-
-        $classroom->update($data);
-
-        return redirect()->route('classrooms.index')
-            ->with('success', 'Cập nhật lớp học thành công!');
     }
 
     /**

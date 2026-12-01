@@ -49,12 +49,10 @@ class AuthController extends Controller
 
             // Điều hướng theo quyền của tài khoản
             if ($user->role === 'admin') {
-                return redirect()->intended(route('admin.dashboard'))
-                    ->with('success', 'Đăng nhập quyền Quản trị viên thành công!');
+                return redirect()->intended(route('admin.dashboard'));
             }
 
-            return redirect()->intended(route('student.dashboard'))
-                ->with('success', 'Đăng nhập thành công!');
+            return redirect()->intended(route('student.dashboard'));
         }
 
         // Nếu sai thông tin đăng nhập, quay lại form kèm thông báo lỗi và giữ lại email

@@ -72,22 +72,13 @@
         <img src="{{ asset('images/huit-logo.svg') }}" alt="Trường Đại học Công Thương TP.HCM" class="login-logo">
 
         <h2>Đăng nhập</h2>
-        <p class="text-muted mb-4">Dùng email và mật khẩu do Phòng Đào tạo cấp.</p>
+        <p class="login-intro">Dùng email và mật khẩu do Phòng Đào tạo cấp.</p>
 
-        @if($errors->any())
-            <div class="alert alert-danger py-2 small" role="alert">
-                <ul class="mb-0 ps-3">
-                    @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
 
-        <form method="POST" action="{{ route('login.submit') }}" novalidate>
+        <form class="login-form" method="POST" action="{{ route('login.submit') }}" novalidate>
             @csrf
 
-            <div class="mb-3">
+            <div class="login-field">
                 <label for="email" class="form-label fw-semibold">Email</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-envelope text-muted" aria-hidden="true"></i></span>
@@ -103,7 +94,7 @@
                 </div>
             </div>
 
-            <div class="mb-3">
+            <div class="login-field">
                 <label for="password" class="form-label fw-semibold">Mật khẩu</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-lock text-muted" aria-hidden="true"></i></span>
@@ -120,7 +111,7 @@
                 </div>
             </div>
 
-            <div class="mb-4 form-check">
+            <div class="form-check login-remember">
                 <input type="checkbox" class="form-check-input" id="remember" name="remember" @checked(old('remember'))>
                 <label class="form-check-label text-muted" for="remember">Ghi nhớ đăng nhập trên máy này</label>
             </div>
@@ -133,27 +124,38 @@
         </form>
 
         <div class="login-demo">
-            <p>Tài khoản dùng thử, bấm để điền sẵn:</p>
-            <div class="d-flex flex-wrap gap-2">
+            <p>Dùng thử:</p>
+            <div class="login-demo-actions">
                 <button type="button" class="btn btn-light border demo-fill"
+                        title="Điền tài khoản quản trị viên dùng thử"
                         data-email="admin@gmail.com" data-password="Admin@123">
                     <i class="bi bi-shield-lock me-1" aria-hidden="true"></i> Quản trị viên
                 </button>
                 <button type="button" class="btn btn-light border demo-fill"
+                        title="Điền tài khoản sinh viên dùng thử"
                         data-email="student@gmail.com" data-password="Student@123">
                     <i class="bi bi-person me-1" aria-hidden="true"></i> Sinh viên
                 </button>
             </div>
         </div>
 
-        <p class="login-foot"><a href="{{ route('home') }}">Về trang giới thiệu</a></p>
-        <p class="login-foot">&copy; {{ date('Y') }} Trường Đại học Công Thương TP.HCM</p>
-        <p class="login-credit">
-            Ảnh minh họa từ Wikimedia Commons:
-            <a href="https://commons.wikimedia.org/wiki/File:HackNY_2012_students_at_NYU_2012-10-01.jpg" target="_blank" rel="noopener">hackNY.org</a> (CC BY-SA 2.0),
-            <a href="https://commons.wikimedia.org/wiki/File:Students_listen_to_Doug_Ellin_(5568274458).jpg" target="_blank" rel="noopener">Tulane Public Relations</a> (CC BY 2.0),
-            <a href="https://commons.wikimedia.org/wiki/File:Lecture_Theatre_of_the_Hive_Building.JPG" target="_blank" rel="noopener">Melisalee</a> (CC BY-SA 4.0).
-        </p>
+        <footer class="login-footer">
+            <div class="login-footer-links">
+                <a href="{{ route('home') }}" class="login-back">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> Về trang giới thiệu
+                </a>
+                <details class="login-sources">
+                    <summary>Nguồn ảnh</summary>
+                    <p class="login-credit">
+                        Ảnh minh họa từ Wikimedia Commons:
+                        <a href="https://commons.wikimedia.org/wiki/File:HackNY_2012_students_at_NYU_2012-10-01.jpg" target="_blank" rel="noopener">hackNY.org</a> (CC BY-SA 2.0),
+                        <a href="https://commons.wikimedia.org/wiki/File:Students_listen_to_Doug_Ellin_(5568274458).jpg" target="_blank" rel="noopener">Tulane Public Relations</a> (CC BY 2.0),
+                        <a href="https://commons.wikimedia.org/wiki/File:Lecture_Theatre_of_the_Hive_Building.JPG" target="_blank" rel="noopener">Melisalee</a> (CC BY-SA 4.0).
+                    </p>
+                </details>
+            </div>
+            <p class="login-copyright">&copy; {{ date('Y') }} Trường Đại học Công Thương TP.HCM</p>
+        </footer>
     </div>
 </section>
 @endsection

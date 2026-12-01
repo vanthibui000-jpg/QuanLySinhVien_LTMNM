@@ -23,15 +23,6 @@
             </div>
 
             <div class="p-4">
-                @if($errors->any())
-                    <div class="alert alert-danger small py-2">
-                        <ul class="mb-0 ps-3">
-                            @foreach($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
 
                 <form method="POST"
                       action="{{ $editing ? route('subjects.update', $subject) : route('subjects.store') }}"

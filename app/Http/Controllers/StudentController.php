@@ -6,10 +6,12 @@ use App\Models\Classroom;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\ExcelExporter;
+use App\Support\StudentNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class StudentController extends Controller
 {
@@ -114,12 +116,6 @@ class StudentController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'student_code' => [
-                'required',
-                'string',
-                'max:30',
-                'unique:sinh_vien,student_code',
-            ],
             'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',
@@ -128,14 +124,11 @@ class StudentController extends Controller
                 'unique:tai_khoan,email',
             ],
             'password' => ['required', 'string', 'min:6'],
-            'class_id' => ['required', 'exists:lop_hoc,id'],
+            'class_id' => ['required', 'integer', 'exists:lop_hoc,id'],
             'enrollment_year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'dob' => ['nullable', 'date'],
             'phone' => ['nullable', 'string', 'max:20'],
         ], [
-            'student_code.required' => 'Vui lòng nhập mã sinh viên.',
-            'student_code.max' => 'Mã sinh viên không được vượt quá 30 ký tự.',
-            'student_code.unique' => 'Mã sinh viên này đã tồn tại.',
             'name.required' => 'Vui lòng nhập họ và tên sinh viên.',
             'email.required' => 'Vui lòng nhập địa chỉ email đăng nhập.',
             'email.email' => 'Địa chỉ email không đúng định dạng.',
@@ -153,6 +146,14 @@ class StudentController extends Controller
 
         // Sử dụng Transaction để đảm bảo tạo đồng bộ cả Tài khoản (tai_khoan) và Sinh viên (sinh_vien)
         DB::transaction(function () use ($data) {
+            $classroom = Classroom::query()->lockForUpdate()->find($data['class_id']);
+
+            if ($classroom === null) {
+                throw ValidationException::withMessages(['class_id' => 'Lớp học đã chọn không hợp lệ.']);
+            }
+
+            [$studentCode] = StudentNumber::allocate($classroom->department_id);
+
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -161,13 +162,13 @@ class StudentController extends Controller
             ]);
 
             $user->student()->create([
-                'class_id' => $data['class_id'],
-                'student_code' => $data['student_code'],
+                'class_id' => $classroom->id,
+                'student_code' => $studentCode,
                 'enrollment_year' => (int) ($data['enrollment_year'] ?? 2026),
                 'dob' => $data['dob'] ?? null,
                 'phone' => $data['phone'] ?? null,
             ]);
-        });
+        }, 5);
 
         return redirect()->route('students.index')
             ->with('success', 'Thêm sinh viên và tài khoản thành công!');
@@ -190,12 +191,6 @@ class StudentController extends Controller
     public function update(Request $request, Student $student)
     {
         $data = $request->validate([
-            'student_code' => [
-                'required',
-                'string',
-                'max:30',
-                Rule::unique('sinh_vien', 'student_code')->ignore($student->id),
-            ],
             'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',
@@ -204,14 +199,11 @@ class StudentController extends Controller
                 Rule::unique('tai_khoan', 'email')->ignore($student->user_id),
             ],
             'password' => ['nullable', 'string', 'min:6'],
-            'class_id' => ['required', 'exists:lop_hoc,id'],
+            'class_id' => ['required', 'integer', 'exists:lop_hoc,id'],
             'enrollment_year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'dob' => ['nullable', 'date'],
             'phone' => ['nullable', 'string', 'max:20'],
         ], [
-            'student_code.required' => 'Vui lòng nhập mã sinh viên.',
-            'student_code.max' => 'Mã sinh viên không được vượt quá 30 ký tự.',
-            'student_code.unique' => 'Mã sinh viên này đã tồn tại.',
             'name.required' => 'Vui lòng nhập họ và tên sinh viên.',
             'email.required' => 'Vui lòng nhập địa chỉ email đăng nhập.',
             'email.email' => 'Địa chỉ email không đúng định dạng.',
@@ -227,6 +219,27 @@ class StudentController extends Controller
         ]);
 
         DB::transaction(function () use ($data, $student) {
+            $student = Student::query()->lockForUpdate()->findOrFail($student->id);
+            $classrooms = Classroom::query()
+                ->whereKey([$student->class_id, $data['class_id']])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            $classroom = $classrooms->get($data['class_id']);
+
+            if ($classroom === null) {
+                throw ValidationException::withMessages(['class_id' => 'Lớp học đã chọn không hợp lệ.']);
+            }
+
+            $studentCode = $student->student_code;
+            $previousClassroom = $classrooms->get($student->class_id);
+
+            if ($classroom->department_id !== $previousClassroom?->department_id) {
+                StudentNumber::rememberIssuedCodes($previousClassroom?->department_id, [$studentCode]);
+                [$studentCode] = StudentNumber::allocate($classroom->department_id);
+            }
+
             $userData = [
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -240,13 +253,13 @@ class StudentController extends Controller
             $student->user->update($userData);
 
             $student->update([
-                'class_id' => $data['class_id'],
-                'student_code' => $data['student_code'],
+                'class_id' => $classroom->id,
+                'student_code' => $studentCode,
                 'enrollment_year' => (int) ($data['enrollment_year'] ?? ($student->enrollment_year ?: 2026)),
                 'dob' => $data['dob'] ?? null,
                 'phone' => $data['phone'] ?? null,
             ]);
-        });
+        }, 5);
 
         return redirect()->route('students.index')
             ->with('success', 'Cập nhật thông tin sinh viên thành công!');
@@ -265,13 +278,17 @@ class StudentController extends Controller
         }
 
         DB::transaction(function () use ($student) {
+            $student = Student::query()->lockForUpdate()->findOrFail($student->id);
+            $classroom = Classroom::query()->lockForUpdate()->find($student->class_id);
+            StudentNumber::rememberIssuedCodes($classroom?->department_id, [$student->student_code]);
+
             $user = $student->user;
             // Xóa hồ sơ sinh viên và tài khoản đăng nhập
             $student->delete();
             if ($user) {
                 $user->delete();
             }
-        });
+        }, 5);
 
         return redirect()->route('students.index')
             ->with('success', 'Xóa sinh viên thành công!');

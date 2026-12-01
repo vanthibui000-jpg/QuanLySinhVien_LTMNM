@@ -17,16 +17,6 @@
     </button>
 </div>
 
-@if($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
-        <ul class="mb-0 ps-3 small">
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-@endif
 
 <!-- Form ẩn/hiện: Admin thêm đăng ký môn học cho sinh viên -->
 <div class="collapse {{ $errors->any() ? 'show' : '' }} mb-4" id="addRegistrationCard">

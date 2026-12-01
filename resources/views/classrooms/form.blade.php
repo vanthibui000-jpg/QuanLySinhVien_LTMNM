@@ -23,15 +23,6 @@
             </div>
 
             <div class="p-4">
-                @if($errors->any())
-                    <div class="alert alert-danger small py-2">
-                        <ul class="mb-0 ps-3">
-                            @foreach($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
 
                 <form method="POST"
                       action="{{ $editing ? route('classrooms.update', $classroom) : route('classrooms.store') }}"
@@ -46,12 +37,16 @@
                         <input type="text"
                                id="class_code"
                                name="class_code"
-                               class="form-control @error('class_code') is-invalid @enderror"
+                               class="form-control text-uppercase @error('class_code') is-invalid @enderror"
                                value="{{ old('class_code', $classroom->class_code) }}"
-                               placeholder="Ví dụ: CNTT01"
+                               placeholder="Ví dụ: ATTT"
                                maxlength="30"
+                               aria-describedby="class-code-help"
                                required>
-                        <div class="form-text">Mã định danh duy nhất cho lớp biên chế (tối đa 30 ký tự).</div>
+                        <div class="form-text" id="class-code-help">Dùng chữ cái A–Z, tối đa 30 ký tự.</div>
+                        @error('class_code')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="mb-3">
@@ -64,6 +59,9 @@
                                 </option>
                             @endforeach
                         </select>
+                        @error('department_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="mb-4">
@@ -73,7 +71,7 @@
                                name="name"
                                class="form-control @error('name') is-invalid @enderror"
                                value="{{ old('name', $classroom->name) }}"
-                               placeholder="Ví dụ: Công nghệ thông tin 01"
+                               placeholder="Ví dụ: An toàn thông tin"
                                required>
                     </div>
 
