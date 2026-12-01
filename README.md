@@ -1,59 +1,120 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Cổng Đào tạo – Website Quản lý Sinh viên HUIT
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Đồ án môn Lập trình mã nguồn mở: website quản lý sinh viên, lớp, môn học, đăng ký học phần, điểm danh và điểm cho Trường Đại học Công Thương TP.HCM (HUIT). Viết bằng Laravel 12.
 
-## About Laravel
+Hệ thống có hai vai trò:
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Quản trị viên (Phòng Đào tạo)** quản lý danh mục, mở hoặc khóa học kỳ, duyệt đăng ký, điểm danh, nhập điểm và xuất báo cáo Excel.
+- **Sinh viên** đăng ký môn trong học kỳ đang mở, xem thời khóa biểu, điểm danh, bảng điểm, GPA và thông báo.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Chức năng
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Nhóm | Quản trị viên | Sinh viên |
+|---|---|---|
+| Tài khoản | Đăng nhập, phân quyền theo vai trò | Đăng nhập, cập nhật hồ sơ, đổi mật khẩu |
+| Danh mục | Khoa, lớp, sinh viên, môn học (CRUD, tìm kiếm, phân trang) | |
+| Học kỳ | Tạo học kỳ, mở/khóa đăng ký (mở học kỳ mới thì học kỳ cũ tự khóa) | |
+| Đăng ký học phần | Duyệt đăng ký (chờ duyệt → đã duyệt), thêm hoặc xóa đăng ký | Đăng ký môn của học kỳ đang mở, chọn giảng viên, hệ thống chặn trùng tiết; hủy khi còn chờ duyệt |
+| Lịch học | Khung tiết HUIT (tiết 1–16, thứ 2–7), mỗi môn nhiều giảng viên dạy lệch buổi | Trang thời khóa biểu theo tuần |
+| Điểm danh | Điểm danh theo buổi, cảnh báo sinh viên vắng quá 20% số buổi | Xem lịch sử điểm danh, tỷ lệ chuyên cần |
+| Điểm | Nhập điểm cả lớp; tổng kết = 10% chuyên cần + 30% giữa kỳ + 60% cuối kỳ; điểm chữ A–F | Bảng điểm, GPA hệ 4 và hệ 10, tín chỉ tích lũy |
+| Thông báo | Đăng, ghim thông báo | Xem thông báo |
+| Báo cáo | Xuất danh sách sinh viên và bảng điểm ra Excel (.xlsx) | Xuất bảng điểm cá nhân ra Excel |
 
-## Learning Laravel
+Mã sinh viên do hệ thống cấp tự động theo khoa: CNTT `200123xxxx`, Kinh tế `200112xxxx`, Công nghệ thực phẩm `200331xxxx`, Công nghệ hóa học `200322xxxx`, Ngoại ngữ `200231xxxx`. Mã lớp chỉ gồm chữ in hoa.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+Khách chưa đăng nhập vào `/` sẽ thấy trang giới thiệu trường (lịch sử, sứ mạng, tầm nhìn, các khoa và viện).
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Công nghệ
 
-## Laravel Sponsors
+- PHP 8.2+, Laravel 12, Blade, Eloquent ORM
+- MySQL / MariaDB (XAMPP)
+- Bootstrap 5.3, Bootstrap Icons, Chart.js
+- PhpSpreadsheet (xuất Excel)
+- PHPUnit (14 bài test chạy trên SQLite trong bộ nhớ)
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Cơ sở dữ liệu
 
-### Premium Partners
+| Bảng | Nội dung |
+|---|---|
+| `tai_khoan` | Tài khoản đăng nhập, vai trò `admin` / `student` |
+| `khoa` | Khoa, số thứ tự mã sinh viên cuối cùng đã cấp |
+| `lop_hoc` | Lớp, thuộc một khoa |
+| `sinh_vien` | Hồ sơ sinh viên, thuộc một lớp và một tài khoản |
+| `hoc_ky` | Học kỳ, trạng thái mở đăng ký |
+| `mon_hoc` | Học phần: tín chỉ, số tiết lý thuyết/thực hành, học kỳ, lịch học, giảng viên |
+| `dang_ky_mon_hoc` | Đăng ký học phần: học kỳ, giảng viên, thứ và tiết học, trạng thái duyệt |
+| `diem_danh` | Điểm danh theo buổi |
+| `diem` | Điểm chuyên cần, giữa kỳ, cuối kỳ và tổng kết |
+| `thong_bao` | Thông báo, có thể ghim |
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Cài đặt
 
-## Contributing
+Yêu cầu: PHP 8.2+, Composer, MySQL (ví dụ XAMPP).
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+git clone https://github.com/vanthibui000-jpg/QuanLySinhVien_LTMNM.git
+cd QuanLySinhVien_LTMNM
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-## Code of Conduct
+Tạo database rỗng `qlsinhvien_lophoc` (utf8mb4) trong phpMyAdmin. File `.env.example` đã đặt sẵn kết nối XAMPP mặc định; nếu MySQL của bạn khác thì sửa trong `.env`:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=qlsinhvien_lophoc
+DB_USERNAME=root
+DB_PASSWORD=
+```
 
-## Security Vulnerabilities
+Tạo bảng, nạp dữ liệu mẫu và chạy:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan migrate --seed
+php artisan serve
+```
 
-## License
+Mở http://127.0.0.1:8000.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Dữ liệu mẫu gồm 8 học kỳ (HK1 đang mở đăng ký), 106 học phần chương trình khung ngành CNTT, 16 lớp CNTT và hơn 900 sinh viên.
+
+## Tài khoản dùng thử
+
+| Vai trò | Email | Mật khẩu |
+|---|---|---|
+| Quản trị viên | `admin@gmail.com` | `Admin@123` |
+| Sinh viên (MSSV 2001230001, lớp CNTT01) | `student@gmail.com` | `Student@123` |
+| Sinh viên lớp CNTT02–CNTT16 | `<MSSV>@huit.edu.vn`, từ `2001230002@huit.edu.vn` đến `2001230901@huit.edu.vn` | `Student@123` |
+
+Trang đăng nhập có nút điền sẵn hai tài khoản đầu để tiện demo.
+
+## Chạy test
+
+```bash
+php artisan test
+```
+
+Test dùng SQLite trong bộ nhớ (cấu hình trong `phpunit.xml`), không ảnh hưởng database MySQL.
+
+## Cấu trúc chính
+
+```
+app/Http/Controllers   Controller cho từng chức năng
+app/Http/Middleware    RoleMiddleware phân quyền admin / student
+app/Models             Model Eloquent (Grade tính điểm chữ và GPA, Attendance tính cảnh báo vắng)
+app/Support            ExcelExporter (xuất .xlsx), StudentNumber (cấp mã sinh viên)
+database/migrations    Cấu trúc bảng
+database/seeders       Dữ liệu mẫu
+resources/views        Giao diện Blade
+public/css             university.css (giao diện hệ thống), landing/ (trang giới thiệu)
+tests/Feature          Test đăng ký học phần, học kỳ, mã sinh viên và mã lớp
+```
+
+## Ghi chú
+
+- Màu và logo theo Bộ nhận diện thương hiệu HUIT 2023. Nội dung trang giới thiệu lấy từ huit.edu.vn.
+- Ảnh giảng đường là ảnh minh họa từ Wikimedia Commons, ghi nguồn ở chân trang.

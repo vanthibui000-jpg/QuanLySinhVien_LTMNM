@@ -7,6 +7,7 @@ use App\Models\Classroom;
 use App\Models\Department;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\StudentNumber;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -70,16 +71,17 @@ class DatabaseSeeder extends Seeder
         );
 
         // 4. Tạo hồ sơ sinh viên và liên kết với tài khoản Student & Lớp học CNTT01
-        Student::firstOrCreate(
-            ['student_code' => 'SV001'],
-            [
+        //    MSSV cấp theo tiền tố khoa CNTT (200123xxxx); chỉ tạo khi tài khoản chưa có hồ sơ
+        if (!Student::where('user_id', $studentUser->id)->exists()) {
+            Student::create([
                 'user_id' => $studentUser->id,
                 'class_id' => $classroom->id,
+                'student_code' => StudentNumber::allocate($department->id)[0],
                 'enrollment_year' => 2026,
                 'dob' => '2004-01-01',
                 'phone' => '0900000001',
-            ]
-        );
+            ]);
+        }
 
         // 4b. Tạo thêm 15 lớp CNTT (CNTT02 -> CNTT16), mỗi lớp 60 sinh viên (tổng 900 sinh viên)
         $this->call(ItClassroomsAndStudentsSeeder::class);

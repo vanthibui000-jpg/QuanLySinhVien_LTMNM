@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Classroom;
 use App\Models\Department;
+use App\Support\StudentNumber;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -60,28 +61,27 @@ class ItClassroomsAndStudentsSeeder extends Seeder
                     $classroom->update(['department_id' => $department->id]);
                 }
 
-                $existingCodes = DB::table('sinh_vien')
-                    ->where('class_id', $classroom->id)
-                    ->pluck('student_code')
-                    ->all();
-                $existingCodeMap = array_flip($existingCodes);
+                // Lớp đã đủ 60 sinh viên thì bỏ qua, để chạy lại seeder không tạo trùng
+                $existingCount = DB::table('sinh_vien')->where('class_id', $classroom->id)->count();
+                $missing = 60 - $existingCount;
+                $globalIndex += $existingCount;
+
+                if ($missing <= 0) {
+                    continue;
+                }
+
+                // Cấp MSSV theo tiền tố khoa CNTT (200123xxxx), email = MSSV@huit.edu.vn
+                $codes = StudentNumber::allocate($department->id, $missing);
 
                 $usersToInsert = [];
                 $pendingStudents = [];
 
-                for ($stNum = 1; $stNum <= 60; $stNum++) {
+                foreach ($codes as $offset => $studentCode) {
                     $globalIndex++;
-                    $studentCode = 'SV' . str_pad((string) ($globalIndex + 1), 4, '0', STR_PAD_LEFT);
+                    $stNum = $existingCount + $offset + 1;
+                    $email = $studentCode . '@huit.edu.vn';
 
-                    if (isset($existingCodeMap[$studentCode])) {
-                        continue;
-                    }
-
-                    $email = strtolower($studentCode) . '@huit.edu.vn';
-
-                    // Tránh trùng mã SV hoặc email nếu đã tồn tại ở lớp khác
-                    if (DB::table('sinh_vien')->where('student_code', $studentCode)->exists()
-                        || DB::table('tai_khoan')->where('email', $email)->exists()) {
+                    if (DB::table('tai_khoan')->where('email', $email)->exists()) {
                         continue;
                     }
 
