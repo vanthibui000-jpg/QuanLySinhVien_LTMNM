@@ -9,6 +9,7 @@ use App\Models\Subject;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
@@ -19,7 +20,7 @@ class AttendanceController extends Controller
     {
         $subjects = Subject::orderBy('semester')->orderBy('subject_code')->get();
 
-        $query = Attendance::with(['student.user', 'student.classroom', 'subject'])
+        $query = Attendance::with(['student.user', 'student.classroom', 'subject', 'registration.courseSection'])
             ->orderBy('date', 'desc')
             ->orderBy('id', 'desc');
 
@@ -98,12 +99,12 @@ class AttendanceController extends Controller
         $existingAttendances = collect();
         $absenceWarnings = collect();
 
-        if ($selectedSubjectId) {
+        if ($selectedSubjectId && !Subject::findOrFail($selectedSubjectId)->courseSections()->operational()->exists()) {
             // Ưu tiên lấy danh sách sinh viên đã được duyệt đăng ký môn học này
             $registeredStudents = Student::with(['user', 'classroom'])
                 ->whereHas('courseRegistrations', function ($q) use ($selectedSubjectId) {
                     $q->where('subject_id', $selectedSubjectId)
-                        ->where('status', 'approved');
+                        ->whereNull('course_section_id')->where('status', 'approved');
                 })
                 ->orderBy('student_code')
                 ->get();
@@ -113,8 +114,12 @@ class AttendanceController extends Controller
                 ? $registeredStudents
                 : Student::with(['user', 'classroom'])->orderBy('student_code')->get();
 
-            // Lấy dữ liệu điểm danh đã có của môn học và ngày đã chọn (key theo student_id)
-            $existingAttendances = Attendance::where('subject_id', $selectedSubjectId)
+            $sectionStudentIds = Attendance::where('subject_id', $selectedSubjectId)->whereDate('date', $selectedDate)
+                ->whereNotNull('course_session_id')->pluck('student_id');
+            $students = $students->whereNotIn('id', $sectionStudentIds)->values();
+
+            // Lấy dữ liệu điểm danh chưa gắn lớp học phần cho màn hình theo môn.
+            $existingAttendances = Attendance::where('subject_id', $selectedSubjectId)->whereNull('course_session_id')
                 ->whereDate('date', $selectedDate)
                 ->pluck('status', 'student_id');
 
@@ -155,7 +160,19 @@ class AttendanceController extends Controller
             'attendances.*.in' => 'Trạng thái điểm danh không hợp lệ.',
         ]);
 
+        if (Subject::findOrFail($data['subject_id'])->courseSections()->operational()->exists()) {
+            return back()->withErrors(['subject_id' => 'Môn này đã có lớp học phần. Hãy điểm danh từ lớp phụ trách.']);
+        }
+
         DB::transaction(function () use ($data) {
+            $mapped = Attendance::where('subject_id', $data['subject_id'])->whereDate('date', $data['date'])
+                ->whereIn('student_id', array_keys($data['attendances']))->whereNotNull('course_session_id')->exists();
+            if ($mapped) {
+                throw ValidationException::withMessages([
+                    'attendances' => 'Một số bản ghi đã được gắn với lớp học phần. Hãy điểm danh từ lớp phụ trách.',
+                ]);
+            }
+
             foreach ($data['attendances'] as $studentId => $status) {
                 // Kiểm tra sinh viên tồn tại bằng Eloquent trước khi ghi
                 if (Student::where('id', $studentId)->exists()) {
@@ -184,6 +201,7 @@ class AttendanceController extends Controller
      */
     public function update(Request $request, Attendance $attendance)
     {
+        abort_unless($attendance->course_session_id === null, 403);
         $data = $request->validate([
             'status' => ['required', Rule::in(['present', 'absent', 'late'])],
         ], [
@@ -203,6 +221,7 @@ class AttendanceController extends Controller
      */
     public function destroy(Attendance $attendance)
     {
+        abort_unless($attendance->course_session_id === null, 403);
         $attendance->delete();
 
         return back()->with('success', 'Đã xóa bản ghi điểm danh thành công!');

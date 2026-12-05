@@ -168,6 +168,17 @@
                         <div class="form-text">Nhập tên các giảng viên dạy môn này (ngăn cách bằng dấu phẩy). Sinh viên sẽ chọn giảng viên khi đăng ký môn.</div>
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small" for="prerequisites">Học phần tiên quyết</label>
+                        <input type="hidden" name="prerequisites_present" value="1">
+                        <select class="form-select" id="prerequisites" name="prerequisites[]" size="5" multiple>
+                            @foreach($prerequisiteOptions as $option)
+                                <option value="{{ $option->id }}" @selected(in_array($option->id, old('prerequisites', $editing ? $subject->prerequisites->modelKeys() : [])))>{{ $option->subject_code }} · {{ $option->name }}</option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">Chọn các môn sinh viên phải đạt trước khi đăng ký. Giữ Ctrl hoặc Command để chọn nhiều môn.</div>
+                    </div>
+
                     <div class="d-flex justify-content-end gap-2 pt-2 border-top">
                         <a href="{{ route('subjects.index') }}" class="btn btn-light border">
                             Hủy bỏ

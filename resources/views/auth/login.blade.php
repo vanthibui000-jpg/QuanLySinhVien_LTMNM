@@ -123,21 +123,23 @@
             </div>
         </form>
 
-        <div class="login-demo">
-            <p>Dùng thử:</p>
-            <div class="login-demo-actions">
-                <button type="button" class="btn btn-light border demo-fill"
-                        title="Điền tài khoản quản trị viên dùng thử"
-                        data-email="admin@gmail.com" data-password="Admin@123">
-                    <i class="bi bi-shield-lock me-1" aria-hidden="true"></i> Quản trị viên
-                </button>
-                <button type="button" class="btn btn-light border demo-fill"
-                        title="Điền tài khoản sinh viên dùng thử"
-                        data-email="student@gmail.com" data-password="Student@123">
-                    <i class="bi bi-person me-1" aria-hidden="true"></i> Sinh viên
-                </button>
-            </div>
-        </div>
+        @if($quickLoginRoles)
+            <form class="login-quick" method="POST" action="{{ route('login.submit') }}" aria-labelledby="quick-login-label">
+                @csrf
+                <p id="quick-login-label">Đăng nhập nhanh</p>
+                <div class="login-quick-actions">
+                    @php($quickLoginLabels = ['admin' => ['Quản trị viên', 'bi-shield-lock'], 'lecturer' => ['Giảng viên', 'bi-person-workspace'], 'student' => ['Sinh viên', 'bi-person']])
+                    @foreach($quickLoginRoles as $role)
+                        <button type="submit" name="quick_login" value="{{ $role }}" class="btn btn-light border">
+                            <i class="bi {{ $quickLoginLabels[$role][1] }} me-1" aria-hidden="true"></i>{{ $quickLoginLabels[$role][0] }}
+                        </button>
+                    @endforeach
+                </div>
+                @error('quick_login')
+                    <div class="text-danger small mt-2" role="alert">{{ $message }}</div>
+                @enderror
+            </form>
+        @endif
 
         <footer class="login-footer">
             <div class="login-footer-links">
@@ -189,13 +191,5 @@
         });
     })();
 
-    // Điền nhanh tài khoản dùng thử
-    document.querySelectorAll('.demo-fill').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            document.getElementById('email').value = btn.dataset.email;
-            document.getElementById('password').value = btn.dataset.password;
-            document.querySelector('.login-submit').focus();
-        });
-    });
 </script>
 @endpush

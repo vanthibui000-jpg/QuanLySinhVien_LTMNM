@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Classroom;
 use App\Models\CourseRegistration;
+use App\Models\CourseSection;
+use App\Models\Department;
 use App\Models\Grade;
 use App\Models\Semester;
 use App\Models\Student;
@@ -28,7 +30,7 @@ class GradeController extends Controller
      */
     private function filteredQuery(Request $request)
     {
-        $query = Grade::with(['student.user', 'student.classroom', 'subject'])
+        $query = Grade::published()->with(['student.user', 'student.classroom', 'subject', 'courseSection'])
             ->orderBy('semester', 'desc')
             ->orderBy('subject_id')
             ->orderBy('student_id');
@@ -43,6 +45,14 @@ class GradeController extends Controller
 
         if ($request->filled('class_id')) {
             $query->whereHas('student', fn ($q) => $q->where('class_id', $request->integer('class_id')));
+        }
+
+        if ($request->filled('course_section_id')) {
+            $query->where('course_section_id', $request->integer('course_section_id'));
+        }
+
+        if ($request->filled('department_id')) {
+            $query->whereHas('student.classroom', fn ($q) => $q->where('department_id', $request->integer('department_id')));
         }
 
         // Lọc theo kết quả: đạt / không đạt / chưa có điểm tổng kết
@@ -80,6 +90,7 @@ class GradeController extends Controller
             $g->letter_grade,
             $g->grade_point,
             $g->is_passed === null ? 'Chưa đủ điểm' : ($g->is_passed ? 'Đạt' : 'Không đạt'),
+            $g->courseSection?->code,
         ]);
 
         $graded = $grades->whereNotNull('total_score');
@@ -88,7 +99,7 @@ class GradeController extends Controller
             'BangDiem',
             'Bảng điểm sinh viên',
             ['STT', 'Mã SV', 'Họ và tên', 'Lớp', 'Mã môn', 'Tên môn học', 'TC', 'Học kỳ',
-             'Chuyên cần (10%)', 'Giữa kỳ (30%)', 'Cuối kỳ (60%)', 'Tổng kết', 'Điểm chữ', 'Hệ 4', 'Kết quả'],
+             'Chuyên cần (10%)', 'Giữa kỳ (30%)', 'Cuối kỳ (60%)', 'Tổng kết', 'Điểm chữ', 'Hệ 4', 'Kết quả', 'Lớp học phần'],
             $rows,
             [$this->filterDescription($request)],
             [
@@ -118,6 +129,12 @@ class GradeController extends Controller
         if ($request->filled('class_id')) {
             $parts[] = 'Lớp: ' . (Classroom::find($request->integer('class_id'))?->class_code ?? '?');
         }
+        if ($request->filled('course_section_id')) {
+            $parts[] = 'Lớp học phần: ' . (CourseSection::find($request->integer('course_section_id'))?->code ?? '?');
+        }
+        if ($request->filled('department_id')) {
+            $parts[] = 'Khoa: ' . (Department::find($request->integer('department_id'))?->name ?? '?');
+        }
         $results = ['passed' => 'Đạt', 'failed' => 'Không đạt', 'missing' => 'Chưa đủ điểm'];
         if (isset($results[$request->input('result')])) {
             $parts[] = 'Kết quả: ' . $results[$request->input('result')];
@@ -133,6 +150,8 @@ class GradeController extends Controller
     {
         $subjects = Subject::orderBy('semester')->orderBy('subject_code')->get();
         $classrooms = Classroom::orderBy('class_code')->get();
+        $departments = Department::orderBy('name')->get();
+        $sections = CourseSection::with('semester')->where('grade_status', 'published')->orderBy('code')->get();
         $semesters = $this->semesterOptions();
 
         $query = $this->filteredQuery($request);
@@ -152,7 +171,7 @@ class GradeController extends Controller
 
         $grades = $query->paginate(10)->withQueryString();
 
-        return view('grades.index', compact('grades', 'subjects', 'classrooms', 'semesters', 'summaryStats'));
+        return view('grades.index', compact('grades', 'subjects', 'classrooms', 'departments', 'sections', 'semesters', 'summaryStats'));
     }
 
     /**
@@ -188,12 +207,12 @@ class GradeController extends Controller
                 ->whereHas('courseRegistrations', function ($q) use ($selectedSubjectId, $selectedSemester) {
                     $q->where('subject_id', $selectedSubjectId)
                         ->where('semester', $selectedSemester)
-                        ->where('status', 'approved');
+                        ->whereNull('course_section_id')->where('status', 'approved');
                 })
                 ->orderBy('student_code')
                 ->get();
 
-            $existingGrades = Grade::where('subject_id', $selectedSubjectId)
+            $existingGrades = Grade::whereNull('course_section_id')->where('subject_id', $selectedSubjectId)
                 ->where('semester', $selectedSemester)
                 ->get()
                 ->keyBy('student_id');
@@ -237,14 +256,12 @@ class GradeController extends Controller
 
         $semester = trim($data['semester']);
 
-        // Chỉ chấp nhận sinh viên đã được duyệt đăng ký môn học trong học kỳ này
-        $allowedStudentIds = CourseRegistration::where('subject_id', $data['subject_id'])
-            ->where('semester', $semester)
-            ->where('status', 'approved')
-            ->pluck('student_id')
-            ->all();
+        DB::transaction(function () use ($data, $semester) {
+            $allowedStudentIds = CourseRegistration::whereNull('course_section_id')
+                ->where('subject_id', $data['subject_id'])->where('semester', $semester)
+                ->where('status', 'approved')->whereIn('student_id', array_keys($data['grades']))
+                ->orderBy('id')->lockForUpdate()->pluck('student_id')->all();
 
-        DB::transaction(function () use ($data, $semester, $allowedStudentIds) {
             foreach ($data['grades'] as $studentId => $scores) {
                 if (!in_array((int) $studentId, $allowedStudentIds, true)) {
                     continue;
@@ -268,7 +285,7 @@ class GradeController extends Controller
                     continue;
                 }
 
-                Grade::updateOrCreate($keys, $values);
+                Grade::whereNull('course_section_id')->updateOrCreate($keys, $values);
             }
         });
 
@@ -283,6 +300,7 @@ class GradeController extends Controller
      */
     public function destroy(Grade $grade)
     {
+        abort_unless($grade->course_section_id === null, 403);
         $grade->delete();
 
         return back()->with('success', 'Đã xóa bản ghi điểm thành công!');

@@ -66,7 +66,7 @@
 
         <div class="col-md-2">
             <select name="class_id" class="form-select">
-                <option value="">-- Mọi lớp --</option>
+                <option value="">-- Mọi lớp hành chính --</option>
                 @foreach($classrooms as $cls)
                     <option value="{{ $cls->id }}" @selected(request('class_id') == $cls->id)>{{ $cls->class_code }}</option>
                 @endforeach
@@ -82,6 +82,22 @@
             </select>
         </div>
 
+        <div class="col-md-3">
+            <select name="course_section_id" class="form-select" aria-label="Lớp học phần">
+                <option value="">Mọi lớp học phần</option>
+                @foreach($sections as $section)
+                    <option value="{{ $section->id }}" @selected(request('course_section_id') == $section->id)>{{ $section->code }} · {{ $section->semester->code }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="department_id" class="form-select" aria-label="Khoa của sinh viên">
+                <option value="">Mọi khoa</option>
+                @foreach($departments as $department)
+                    <option value="{{ $department->id }}" @selected(request('department_id') == $department->id)>{{ $department->name }}</option>
+                @endforeach
+            </select>
+        </div>
         <div class="col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary flex-grow-1">
                 <i class="bi bi-funnel me-1"></i> Lọc
@@ -130,6 +146,7 @@
                         <td>
                             <div class="fw-semibold text-dark">{{ $grade->subject?->name }}</div>
                             <span class="code-badge">{{ $grade->subject?->subject_code }}</span>
+                            @if($grade->courseSection)<small class="text-muted">{{ $grade->courseSection->code }}</small>@endif
                         </td>
                         <td class="text-center fw-semibold">{{ $grade->semester }}</td>
                         <td class="text-center">{{ $grade->attendance_score ?? '-' }}</td>
@@ -141,6 +158,9 @@
                             <x-status-badge :status="$grade->is_passed === null ? 'missing' : ($grade->is_passed ? 'passed' : 'failed')" />
                         </td>
                         <td class="text-end">
+                            @if($grade->courseSection)
+                                <a href="{{ route('section-grades.show', $grade->courseSection) }}" class="btn btn-sm btn-outline-primary">Bảng điểm lớp</a>
+                            @else
                             <a href="{{ route('grades.create', ['subject_id' => $grade->subject_id, 'semester' => $grade->semester]) }}"
                                class="btn btn-sm btn-light border text-primary" title="Sửa điểm">
                                 <i class="bi bi-pencil"></i>
@@ -153,6 +173,7 @@
                                     data-name="điểm môn {{ $grade->subject?->subject_code }} ({{ $grade->semester }}) của SV {{ $grade->student?->student_code }}">
                                 <i class="bi bi-trash3"></i>
                             </button>
+                            @endif
                         </td>
                     </tr>
                 @empty

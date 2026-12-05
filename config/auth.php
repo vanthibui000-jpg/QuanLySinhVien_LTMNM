@@ -114,4 +114,19 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    'local_quick_login' => [
+        'admin' => [
+            'email' => env('LOCAL_LOGIN_ADMIN_EMAIL'),
+            'password' => env('LOCAL_LOGIN_ADMIN_PASSWORD'),
+        ],
+        'lecturer' => [
+            'email' => env('LOCAL_LOGIN_LECTURER_EMAIL'),
+            'password' => env('LOCAL_LOGIN_LECTURER_PASSWORD'),
+        ],
+        'student' => [
+            'email' => env('LOCAL_LOGIN_STUDENT_EMAIL'),
+            'password' => env('LOCAL_LOGIN_STUDENT_PASSWORD'),
+        ],
+    ],
+
 ];

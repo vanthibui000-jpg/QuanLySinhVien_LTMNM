@@ -9,6 +9,8 @@ use App\Models\Semester;
 use App\Models\Subject;
 use App\Models\User;
 use App\Support\ExcelExporter;
+use App\Support\WeeklyTimetable;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +31,7 @@ class StudentPortalController extends Controller
             'student.classroom',
             'student.courseRegistrations.subject',
             'student.attendances.subject',
-            'student.grades.subject',
+            'student.grades' => fn ($query) => $query->published()->with('subject'),
         ]);
 
         $student = $user->student;
@@ -56,7 +58,7 @@ class StudentPortalController extends Controller
         ] + Grade::summarize($student ? $student->grades : []);
 
         // 3 thông báo mới nhất (ghim lên đầu)
-        $announcements = Announcement::latestFirst()->take(3)->get();
+        $announcements = Announcement::visibleToStudent($student?->id)->latestFirst()->take(3)->get();
 
         // Các môn sinh viên đã vắng quá ngưỡng cho phép
         $absenceWarnings = $student ? Attendance::absenceWarnings($student->id) : collect();
@@ -126,7 +128,7 @@ class StudentPortalController extends Controller
 
         // Chỉ hiển thị các môn sinh viên đã đăng ký/được điểm danh (hoặc môn của học kỳ đang mở nếu chưa có)
         $relevantSubjectIds = $student->courseRegistrations()->pluck('subject_id')
-            ->merge($student->attendances()->pluck('subject_id'))
+            ->merge($student->attendances()->forCurrentRegistration()->pluck('subject_id'))
             ->unique();
 
         if ($relevantSubjectIds->isNotEmpty()) {
@@ -141,8 +143,8 @@ class StudentPortalController extends Controller
                 : collect();
         }
 
-        $query = $student->attendances()
-            ->with('subject')
+        $query = $student->attendances()->forCurrentRegistration()
+            ->with(['subject', 'registration.courseSection'])
             ->orderBy('date', 'desc')
             ->orderBy('id', 'desc');
 
@@ -178,8 +180,8 @@ class StudentPortalController extends Controller
 
         $student->load(['user', 'classroom']);
 
-        $allGrades = $student->grades()
-            ->with('subject')
+        $allGrades = $student->grades()->published()
+            ->with(['subject', 'courseSection'])
             ->orderBy('semester', 'desc')
             ->get();
 
@@ -204,7 +206,7 @@ class StudentPortalController extends Controller
         abort_unless($student, 403, 'Không tìm thấy hồ sơ sinh viên.');
         $student->load(['user', 'classroom']);
 
-        $grades = $student->grades()->with('subject')
+        $grades = $student->grades()->published()->with(['subject', 'courseSection'])
             ->when($request->filled('semester'), fn ($q) => $q->where('semester', $request->input('semester')))
             ->orderBy('semester', 'desc')
             ->get();
@@ -224,12 +226,13 @@ class StudentPortalController extends Controller
             $g->letter_grade,
             $g->grade_point,
             $g->is_passed === null ? 'Chưa đủ điểm' : ($g->is_passed ? 'Đạt' : 'Không đạt'),
+            $g->courseSection?->code,
         ]);
 
         return ExcelExporter::download(
             'BangDiem_' . $student->student_code,
             'Bảng điểm cá nhân',
-            ['STT', 'Học kỳ', 'Mã môn', 'Tên môn học', 'TC', 'Chuyên cần', 'Giữa kỳ', 'Cuối kỳ', 'Tổng kết', 'Điểm chữ', 'Hệ 4', 'Kết quả'],
+            ['STT', 'Học kỳ', 'Mã môn', 'Tên môn học', 'TC', 'Chuyên cần', 'Giữa kỳ', 'Cuối kỳ', 'Tổng kết', 'Điểm chữ', 'Hệ 4', 'Kết quả', 'Lớp học phần'],
             $rows,
             [
                 "Sinh viên: {$student->user?->name} · Mã SV: {$student->student_code} · Lớp: " . ($student->classroom?->class_code ?? '-'),
@@ -248,15 +251,16 @@ class StudentPortalController extends Controller
     /**
      * 5. Trang xem toàn bộ thông báo.
      */
-    public function announcements()
+    public function announcements(Request $request)
     {
-        $announcements = Announcement::with('author')->latestFirst()->paginate(10);
+        $announcements = Announcement::visibleToStudent($request->user()->student?->id)
+            ->with(['author', 'courseSection'])->latestFirst()->paginate(10);
 
         return view('student.announcements', compact('announcements'));
     }
 
     /**
-     * 6. Trang Lịch học / Thời khóa biểu theo tuần của Sinh viên (Khung 12 tiết ban ngày HUIT).
+     * 6. Trang Lịch học / Thời khóa biểu theo tuần của Sinh viên (Khung 16 tiết HUIT).
      */
     public function schedule(Request $request)
     {
@@ -270,61 +274,55 @@ class StudentPortalController extends Controller
 
         $student->load(['user', 'classroom']);
 
+        $filters = $request->validate([
+            'semester' => ['nullable', 'string', 'exists:hoc_ky,code'],
+            'status' => ['nullable', Rule::in(['approved', 'pending'])],
+            'week' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
         $semesters = Semester::orderBy('code')->get();
-        $openSemester = $semesters->firstWhere('is_registration_open', true);
+        $studySemester = $semesters->first(fn (Semester $term) => $term->start_date && $term->end_date
+            && today()->betweenIncluded($term->start_date, $term->end_date));
+        $semester = isset($filters['semester'])
+            ? $semesters->firstWhere('code', $filters['semester'])
+            : ($studySemester ?? $semesters->firstWhere('is_registration_open', true) ?? $semesters->first());
+        $selectedSemester = $semester?->code;
+        $selectedStatus = $filters['status'] ?? null;
+        $selectedDate = WeeklyTimetable::selectedDate($filters['week'] ?? null, $semester);
+        $week = $selectedDate->startOfWeek(CarbonImmutable::MONDAY);
 
-        $selectedSemester = $request->filled('semester')
-            ? trim((string) $request->input('semester'))
-            : ($openSemester?->code ?? ($semesters->first()?->code ?? 'HK1'));
+        $entries = $student->courseRegistrations()
+            ->with(['subject', 'courseSection.lecturer.user'])
+            ->where('semester', $selectedSemester)
+            ->where(fn ($visible) => $visible->where('status', 'approved')->orWhereNull('course_section_id'))
+            ->when($selectedStatus, fn ($query) => $query->where('status', $selectedStatus))
+            ->get()->filter(fn ($registration) => $registration->subject !== null)
+            ->flatMap(function ($registration) use ($semester) {
+                $schedule = $registration->effective_schedule;
 
-        $query = $student->courseRegistrations()
-            ->with(['subject', 'semesterInfo'])
-            ->where('semester', $selectedSemester);
+                $lesson = [
+                    'semester' => $semester,
+                    'day_of_week' => $schedule['day_of_week'],
+                    'start_period' => $schedule['start_period'],
+                    'end_period' => $schedule['end_period'],
+                    'title' => $registration->subject->name,
+                    'code' => $registration->courseSection?->code ?? $registration->subject->subject_code,
+                    'lecturer_name' => $registration->display_lecturer,
+                    'pending' => $registration->status === 'pending',
+                    'credits' => $registration->subject->credits,
+                ];
 
-        if (in_array($request->input('status'), ['approved', 'pending'], true)) {
-            $query->where('status', $request->input('status'));
-        }
+                if ($registration->status === 'approved' && $registration->courseSection) {
+                    return WeeklyTimetable::sectionEntries($registration->courseSection, $lesson);
+                }
 
-        $registrations = $query->get()
-            ->filter(fn ($r) => $r->subject !== null)
-            ->sortBy([
-                fn ($a, $b) => $a->effective_schedule['day_of_week'] <=> $b->effective_schedule['day_of_week'],
-                fn ($a, $b) => $a->effective_schedule['start_period'] <=> $b->effective_schedule['start_period'],
-            ])
-            ->values();
+                return [$lesson];
+            });
 
-        $days = [
-            2 => 'Thứ 2',
-            3 => 'Thứ 3',
-            4 => 'Thứ 4',
-            5 => 'Thứ 5',
-            6 => 'Thứ 6',
-            7 => 'Thứ 7',
-        ];
-
-        $timetable = [];
-        foreach (array_keys($days) as $dayNum) {
-            $dayRegs = $registrations->filter(fn ($r) => $r->effective_schedule['day_of_week'] === $dayNum);
-            $timetable[$dayNum] = [
-                'morning' => $dayRegs->filter(fn ($r) => $r->effective_schedule['start_period'] <= 6)->values(),
-                'afternoon' => $dayRegs->filter(fn ($r) => $r->effective_schedule['start_period'] >= 7)->values(),
-            ];
-        }
-
-        $summary = [
-            'subjects_count' => $registrations->count(),
-            'total_credits' => $registrations->sum(fn ($r) => $r->subject?->credits ?? 0),
-            'total_periods_per_week' => $registrations->sum(fn ($r) => $r->subject?->periods_per_week ?? 0),
-        ];
+        $days = WeeklyTimetable::days($week, $entries);
 
         return view('student.schedule', compact(
-            'student',
-            'semesters',
-            'selectedSemester',
-            'registrations',
-            'days',
-            'timetable',
-            'summary'
+            'student', 'semesters', 'selectedSemester', 'selectedStatus', 'selectedDate', 'week', 'days'
         ));
     }
 }

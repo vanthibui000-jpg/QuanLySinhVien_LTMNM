@@ -13,7 +13,7 @@ class AnnouncementController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Announcement::with('author')->latestFirst();
+        $query = Announcement::with(['author', 'courseSection'])->latestFirst();
 
         if ($request->filled('keyword')) {
             $keyword = trim($request->input('keyword'));

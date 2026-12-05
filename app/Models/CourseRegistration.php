@@ -3,10 +3,24 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CourseRegistration extends Model
 {
+    use SoftDeletes;
+
+    public const END_LABELS = [
+        'cancelled' => 'Đã hủy đăng ký',
+        'withdrawn' => 'Đã rút học phần',
+        'class_cancelled' => 'Lớp bị hủy',
+    ];
+
+    public function archive(string $reason): void
+    {
+        $this->forceFill(['end_reason' => $reason, 'active_key' => null])->save();
+        $this->delete();
+    }
     // Khai báo tên bảng đăng ký môn học trong MySQL / SQLite
     protected $table = 'dang_ky_mon_hoc';
 
@@ -15,6 +29,7 @@ class CourseRegistration extends Model
         'student_id',
         'subject_id',
         'semester',
+        'course_section_id',
         'lecturer_name',
         'day_of_week',
         'start_period',
@@ -36,7 +51,11 @@ class CourseRegistration extends Model
      */
     public function getDisplayLecturerAttribute(): ?string
     {
-        return $this->lecturer_name ?: $this->subject?->primary_lecturer;
+        if ($this->courseSection?->snapshot_revision) {
+            return $this->lecturer_name;
+        }
+
+        return $this->courseSection?->lecturer?->user?->name ?? ($this->lecturer_name ?: $this->subject?->primary_lecturer);
     }
 
     /**
@@ -106,15 +125,14 @@ class CourseRegistration extends Model
         int $endPeriod,
         ?int $ignoreSubjectId = null
     ): ?self {
-        $existing = static::with('subject')
+        $existing = static::with(['subject', 'courseSection.lecturer.user'])
             ->where('student_id', $studentId)
             ->where('semester', $semester)
             ->when($ignoreSubjectId !== null, fn ($q) => $q->where('subject_id', '!=', $ignoreSubjectId))
             ->get();
 
         foreach ($existing as $reg) {
-            $sched = $reg->effective_schedule;
-            if ($sched['day_of_week'] === $dayOfWeek && $startPeriod <= $sched['end_period'] && $endPeriod >= $sched['start_period']) {
+            if ($reg->overlaps($dayOfWeek, $startPeriod, $endPeriod)) {
                 return $reg;
             }
         }
@@ -122,10 +140,23 @@ class CourseRegistration extends Model
         return null;
     }
 
+    public function overlaps(int $dayOfWeek, int $startPeriod, int $endPeriod): bool
+    {
+        $schedule = $this->effective_schedule;
+
+        return $schedule['day_of_week'] === $dayOfWeek
+            && $startPeriod <= $schedule['end_period'] && $endPeriod >= $schedule['start_period'];
+    }
+
     /**
      * Quan hệ N-1: Bản ghi đăng ký môn học thuộc về một sinh viên (Student).
      * Khóa ngoại: student_id.
      */
+    public function courseSection(): BelongsTo
+    {
+        return $this->belongsTo(CourseSection::class);
+    }
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class, 'student_id', 'id');

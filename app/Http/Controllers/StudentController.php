@@ -271,9 +271,10 @@ class StudentController extends Controller
     public function destroy(Student $student)
     {
         // Kiểm tra xem sinh viên đã có đăng ký môn học hoặc điểm danh chưa
-        if ($student->courseRegistrations()->exists() || $student->attendances()->exists()) {
+        if ($student->courseRegistrations()->withTrashed()->exists() || $student->attendances()->exists() || $student->grades()->exists()
+            || \App\Models\CourseRegistrationRequest::where('student_id', $student->id)->exists()) {
             return back()->withErrors([
-                'delete' => 'Không thể xóa sinh viên này vì đã có dữ liệu đăng ký môn học hoặc điểm danh.',
+                'delete' => 'Không thể xóa sinh viên này vì đã có dữ liệu đăng ký, điểm danh hoặc điểm.',
             ]);
         }
 

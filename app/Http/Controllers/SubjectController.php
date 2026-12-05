@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Semester;
 use App\Models\Subject;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 
 class SubjectController extends Controller
@@ -16,7 +18,7 @@ class SubjectController extends Controller
     {
         $semesters = Semester::orderBy('code')->get();
 
-        $query = Subject::with('semesterInfo')
+        $query = Subject::with(['semesterInfo', 'curriculumEntry'])
             ->withCount('courseRegistrations')
             ->orderBy('semester')
             ->orderBy('subject_code');
@@ -30,7 +32,8 @@ class SubjectController extends Controller
             $query->where(function ($q) use ($keyword) {
                 $q->where('subject_code', 'like', "%{$keyword}%")
                     ->orWhere('name', 'like', "%{$keyword}%")
-                    ->orWhere('lecturers', 'like', "%{$keyword}%");
+                    ->orWhere('lecturers', 'like', "%{$keyword}%")
+                    ->orWhereHas('curriculumEntry', fn ($entry) => $entry->where('lead_lecturer_name', 'like', "%{$keyword}%"));
             });
         }
 
@@ -49,6 +52,7 @@ class SubjectController extends Controller
         return view('subjects.form', [
             'subject' => new Subject(),
             'semesters' => $semesters,
+            'prerequisiteOptions' => Subject::orderBy('subject_code')->get(['id', 'subject_code', 'name']),
         ]);
     }
 
@@ -59,7 +63,10 @@ class SubjectController extends Controller
     {
         $data = $this->validated($request);
 
-        Subject::create($data);
+        DB::transaction(function () use ($data) {
+            $subject = Subject::create(Arr::except($data, ['prerequisites']));
+            $subject->prerequisites()->sync($data['prerequisites'] ?? []);
+        });
 
         return redirect()->route('subjects.index', ['semester' => $data['semester']])
             ->with('success', 'Thêm môn học thành công!');
@@ -72,7 +79,10 @@ class SubjectController extends Controller
     {
         $semesters = Semester::orderBy('code')->get();
 
-        return view('subjects.form', compact('subject', 'semesters'));
+        $subject->load('prerequisites');
+        $prerequisiteOptions = Subject::whereKeyNot($subject->id)->orderBy('subject_code')->get(['id', 'subject_code', 'name']);
+
+        return view('subjects.form', compact('subject', 'semesters', 'prerequisiteOptions'));
     }
 
     /**
@@ -88,7 +98,26 @@ class SubjectController extends Controller
             ])->withInput();
         }
 
-        $subject->update($data);
+        DB::transaction(function () use ($subject, $data) {
+            if (array_key_exists('prerequisites', $data)) {
+                $existingDependencies = DB::table('hoc_phan_tien_quyet')->lockForUpdate()->get()->groupBy('subject_id');
+                $ancestors = $data['prerequisites'];
+                $visited = [];
+                while ($ancestors !== []) {
+                    $prerequisiteId = (int) array_pop($ancestors);
+                    if ($prerequisiteId === $subject->id) {
+                        throw \Illuminate\Validation\ValidationException::withMessages(['prerequisites' => 'Học phần tiên quyết tạo thành vòng lặp.']);
+                    }
+                    if (! isset($visited[$prerequisiteId])) {
+                        $visited[$prerequisiteId] = true;
+                        array_push($ancestors, ...$existingDependencies->get($prerequisiteId, collect())->pluck('prerequisite_id')->all());
+                    }
+                }
+                $subject->prerequisites()->sync($data['prerequisites']);
+            }
+
+            $subject->update(Arr::except($data, ['prerequisites']));
+        }, 5);
 
         return redirect()->route('subjects.index', ['semester' => $data['semester']])
             ->with('success', 'Cập nhật môn học thành công!');
@@ -114,6 +143,9 @@ class SubjectController extends Controller
             'start_period' => ['nullable', 'integer', 'min:1', 'max:16'],
             'end_period' => ['nullable', 'integer', 'min:1', 'max:16', 'gte:start_period'],
             'lecturers' => ['nullable', 'string', 'max:1000'],
+            'prerequisites' => ['sometimes', 'array'],
+            'prerequisites.*' => ['required', 'integer', 'distinct', 'exists:mon_hoc,id', Rule::notIn([$subject?->id])],
+            'prerequisites_present' => ['sometimes', 'accepted'],
         ], [
             'subject_code.required' => 'Vui lòng nhập mã môn học.',
             'subject_code.max' => 'Mã môn học không được vượt quá 30 ký tự.',
@@ -151,7 +183,7 @@ class SubjectController extends Controller
             'lecturers' => array_key_exists('lecturers', $data) && $data['lecturers'] !== null
                 ? trim($data['lecturers'])
                 : ($subject?->lecturers),
-        ];
+        ] + (array_key_exists('prerequisites', $data) || isset($data['prerequisites_present']) ? ['prerequisites' => $data['prerequisites'] ?? []] : []);
     }
 
     /**
@@ -159,14 +191,22 @@ class SubjectController extends Controller
      */
     public function destroy(Subject $subject)
     {
+        if ($subject->curriculumEntry()->exists()) {
+            return back()->withErrors(['delete' => 'Môn học đang thuộc chương trình khung.']);
+        }
+        if (DB::table('hoc_phan_tien_quyet')->where('prerequisite_id', $subject->id)->exists()
+            || \App\Models\CourseRegistrationRequest::where('subject_id', $subject->id)->exists()) {
+            return back()->withErrors(['delete' => 'Môn học đang là tiên quyết hoặc đã có yêu cầu đăng ký.']);
+        }
+
         // Kiểm tra ràng buộc bằng quan hệ Eloquent thay vì DB::table
         $hasRegistration = $subject->courseRegistrations()->exists();
         $hasAttendance = $subject->attendances()->exists();
         $hasGrade = $subject->grades()->exists();
 
-        if ($hasRegistration || $hasAttendance || $hasGrade) {
+        if ($hasRegistration || $hasAttendance || $hasGrade || $subject->courseSections()->exists()) {
             return back()->withErrors([
-                'delete' => 'Không thể xóa môn học đã có sinh viên đăng ký, điểm danh hoặc có điểm.',
+                'delete' => 'Không thể xóa môn đã có lớp học phần, đăng ký, điểm danh hoặc điểm.',
             ]);
         }
 

@@ -10,7 +10,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h4 class="fw-bold text-dark mb-1">Quản lý Đăng ký Môn học</h4>
-        <p class="text-muted small mb-0">Kiểm duyệt yêu cầu đăng ký tín chỉ của sinh viên theo từng học kỳ</p>
+        <p class="text-muted small mb-0">Duyệt đăng ký theo luồng cũ. Xem <a href="{{ route('course-sections.index') }}">lớp học phần</a> hoặc <a href="{{ route('registration-requests.index') }}">yêu cầu hỗ trợ</a>.</p>
     </div>
     <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#addRegistrationCard">
         <i class="bi bi-plus-circle me-1"></i> Đăng ký hộ Sinh viên

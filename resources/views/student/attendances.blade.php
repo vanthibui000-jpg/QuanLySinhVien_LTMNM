@@ -109,7 +109,12 @@
                         <td class="text-muted">{{ $index + 1 }}</td>
                         <td class="fw-semibold">{{ $att->date ? $att->date->format('d/m/Y') : '-' }}</td>
                         <td><span class="code-badge">{{ $att->subject?->subject_code }}</span></td>
-                        <td class="fw-semibold text-dark">{{ $att->subject?->name }}</td>
+                        <td class="fw-semibold text-dark">
+                            {{ $att->subject?->name }}
+                            @if($att->registration?->courseSection)
+                                <div class="small text-muted">{{ $att->registration->semester }} · {{ $att->registration->courseSection->code }}</div>
+                            @endif
+                        </td>
                         <td class="text-center">{{ $att->subject?->credits }} TC</td>
                         <td class="text-center">
                             <x-status-badge :status="$att->status" />

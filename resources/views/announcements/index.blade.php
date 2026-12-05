@@ -54,6 +54,7 @@
                                 {{ $ann->title }}
                             </div>
                             <div class="small text-muted">{{ \Illuminate\Support\Str::limit($ann->content, 110) }}</div>
+                            @if($ann->courseSection)<span class="code-badge">{{ $ann->courseSection->code }}</span>@endif
                         </td>
                         <td class="small">{{ $ann->author?->name ?? '-' }}</td>
                         <td class="text-center small">{{ $ann->created_at?->format('d/m/Y H:i') }}</td>

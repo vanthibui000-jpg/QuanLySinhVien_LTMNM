@@ -9,7 +9,7 @@
             </div>
             <ul class="small mb-0 ps-3">
                 @foreach($absenceWarnings as $w)
-                    <li><strong>{{ $w->subject?->name }}</strong> ({{ $w->subject?->subject_code }}): vắng {{ $w->absent }}/{{ $w->total }} buổi, {{ $w->rate }}%</li>
+                    <li><strong>{{ $w->subject?->name }}</strong> ({{ $w->section?->code ?? $w->subject?->subject_code }}) — vắng {{ $w->absent }}/{{ $w->total }} buổi, {{ $w->rate }}%</li>
                 @endforeach
             </ul>
         </div>

@@ -14,6 +14,7 @@ class Announcement extends Model
     // Các cột cho phép thêm và cập nhật hàng loạt
     protected $fillable = [
         'user_id',
+        'course_section_id',
         'title',
         'content',
         'is_pinned',
@@ -40,6 +41,21 @@ class Announcement extends Model
     /**
      * Quan hệ N-1: Thông báo do một tài khoản (Admin) đăng.
      */
+    public function courseSection(): BelongsTo
+    {
+        return $this->belongsTo(CourseSection::class);
+    }
+
+    public function scopeVisibleToStudent(Builder $query, ?int $studentId): Builder
+    {
+        return $query->where(function (Builder $visible) use ($studentId) {
+            $visible->whereNull('course_section_id');
+            if ($studentId !== null) {
+                $visible->orWhereHas('courseSection.approvedRegistrations', fn (Builder $roster) => $roster->where('student_id', $studentId));
+            }
+        });
+    }
+
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'id');

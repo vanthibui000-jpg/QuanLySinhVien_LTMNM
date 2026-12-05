@@ -14,6 +14,21 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public function dashboardRoute(): string
+    {
+        return match ($this->role) {
+            'admin' => 'admin.dashboard',
+            'lecturer' => 'lecturer.dashboard',
+            'student' => 'student.dashboard',
+            default => abort(403),
+        };
+    }
+
+    public function lecturer(): HasOne
+    {
+        return $this->hasOne(Lecturer::class);
+    }
+
     // Khai báo tên bảng tài khoản trong MySQL
     protected $table = 'tai_khoan';
 

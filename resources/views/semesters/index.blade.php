@@ -63,6 +63,9 @@
                         <td class="text-center">{{ $sem->course_registrations_count }}</td>
                         <td class="text-center">{{ $sem->grades_count }}</td>
                         <td class="text-center">
+                            @if($sem->registration_by_section)
+                                <span class="badge bg-primary-subtle text-primary-emphasis">Theo lịch từng đợt</span>
+                            @else
                             <form action="{{ route('semesters.toggle', $sem) }}" method="POST" class="d-inline">
                                 @csrf
                                 @method('PATCH')
@@ -76,8 +79,10 @@
                                     </button>
                                 @endif
                             </form>
+                            @endif
                         </td>
                         <td class="text-end">
+                            <a href="{{ route('semester-registration.edit', $sem) }}" class="btn btn-sm btn-light border me-1">Đợt đăng ký</a>
                             <a href="{{ route('semesters.edit', $sem) }}" class="btn btn-sm btn-light border me-1" title="Chỉnh sửa">
                                 <i class="bi bi-pencil-square text-primary"></i>
                             </a>

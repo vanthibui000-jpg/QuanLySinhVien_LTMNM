@@ -207,4 +207,35 @@
         </root>
     </mxGraphModel>
   </diagram>
+  <diagram id="course-section-role-use-cases" name="Lớp học phần và ba vai trò">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1200" pageHeight="950">
+      <root>
+        <mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="title" value="Cổng Đào tạo HUIT · Nghiệp vụ lớp học phần" style="text;html=1;fontSize=23;fontStyle=1;align=left;fontColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="55" y="30" width="1030" height="45" as="geometry"/></mxCell>
+        <mxCell id="admin" value="Quản trị viên" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;strokeColor=#034EA2;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="70" y="130" width="75" height="105" as="geometry"/></mxCell>
+        <mxCell id="lecturer" value="Giảng viên" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;strokeColor=#034EA2;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="70" y="400" width="75" height="105" as="geometry"/></mxCell>
+        <mxCell id="student" value="Sinh viên" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;strokeColor=#034EA2;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="70" y="675" width="75" height="105" as="geometry"/></mxCell>
+        <mxCell id="assign" value="Quản lý giảng viên, mở lớp, phân công" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="270" y="110" width="255" height="70" as="geometry"/></mxCell>
+        <mxCell id="approval" value="Duyệt, chuyển và hủy đăng ký" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="610" y="110" width="250" height="70" as="geometry"/></mxCell>
+        <mxCell id="publication" value="Duyệt, trả, công bố và điều chỉnh điểm" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="610" y="210" width="250" height="70" as="geometry"/></mxCell>
+        <mxCell id="schedule" value="Xem lịch dạy và danh sách lớp đã duyệt" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="270" y="330" width="255" height="70" as="geometry"/></mxCell>
+        <mxCell id="attendance" value="Điểm danh theo buổi và theo dõi chuyên cần" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="610" y="330" width="250" height="70" as="geometry"/></mxCell>
+        <mxCell id="draft" value="Nhập nháp, gửi duyệt và yêu cầu sửa điểm" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="270" y="450" width="255" height="70" as="geometry"/></mxCell>
+        <mxCell id="notices" value="Gửi thông báo cho lớp" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="610" y="450" width="250" height="70" as="geometry"/></mxCell>
+        <mxCell id="enroll" value="Đăng ký hoặc hủy khi chờ duyệt" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="270" y="610" width="255" height="70" as="geometry"/></mxCell>
+        <mxCell id="timetable" value="Xem lịch học, điểm danh và thông báo" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="610" y="610" width="250" height="70" as="geometry"/></mxCell>
+        <mxCell id="grades" value="Xem bảng điểm đã công bố, GPA và xuất Excel" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EEF4FD;strokeColor=#034EA2;" vertex="1" parent="1"><mxGeometry x="270" y="730" width="255" height="70" as="geometry"/></mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="admin" target="assign" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="admin" target="approval" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="admin" target="publication" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="lecturer" target="schedule" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="lecturer" target="attendance" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="lecturer" target="draft" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="lecturer" target="notices" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="student" target="enroll" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="student" target="timetable" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#526987;" edge="1" source="student" target="grades" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

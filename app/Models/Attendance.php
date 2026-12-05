@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
 
@@ -18,6 +19,8 @@ class Attendance extends Model
     protected $fillable = [
         'student_id',
         'subject_id',
+        'course_session_id',
+        'course_registration_id',
         'date',
         'status',
     ];
@@ -52,19 +55,29 @@ class Attendance extends Model
         return $this->belongsTo(Subject::class, 'subject_id', 'id');
     }
 
-    /**
-     * Danh sách sinh viên vắng quá ngưỡng ABSENCE_LIMIT theo từng môn học.
-     * Tỷ lệ vắng = số buổi vắng / tổng số buổi đã điểm danh của môn đó.
-     * Mỗi phần tử có: student, subject, total, absent, rate (%).
-     */
-    public static function absenceWarnings(?int $studentId = null, ?int $subjectId = null): Collection
+    public function registration(): BelongsTo
     {
-        $rows = static::query()
-            ->selectRaw('student_id, subject_id, COUNT(*) AS total, SUM(status = ?) AS absent', ['absent'])
+        return $this->belongsTo(CourseRegistration::class, 'course_registration_id');
+    }
+
+    public function scopeForCurrentRegistration(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $visible) => $visible->whereNull('course_registration_id')->orWhereHas('registration'));
+    }
+
+    /**
+     * Tỷ lệ vắng theo từng lượt đăng ký. Dữ liệu cũ được nhóm theo sinh viên và môn.
+     */
+    public static function absenceWarnings(?int $studentId = null, ?int $subjectId = null, ?int $courseSectionId = null): Collection
+    {
+        $rows = static::forCurrentRegistration()
+            ->selectRaw('student_id, subject_id, course_registration_id, COUNT(*) AS total, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS absent', ['absent'])
             ->when($studentId, fn ($q) => $q->where('student_id', $studentId))
             ->when($subjectId, fn ($q) => $q->where('subject_id', $subjectId))
-            ->groupBy('student_id', 'subject_id')
-            ->havingRaw('SUM(status = ?) * 100 > ? * COUNT(*)', ['absent', self::ABSENCE_LIMIT])
+            ->when($courseSectionId, fn ($q) => $q->whereHas('registration', fn ($registration) => $registration->where('course_section_id', $courseSectionId)))
+            ->with('registration.courseSection')
+            ->groupBy('student_id', 'subject_id', 'course_registration_id')
+            ->havingRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) * 100 > (? + 0) * COUNT(*)', ['absent', self::ABSENCE_LIMIT])
             ->get();
 
         $students = Student::with(['user', 'classroom'])->whereIn('id', $rows->pluck('student_id'))->get()->keyBy('id');
@@ -73,6 +86,7 @@ class Attendance extends Model
         return $rows->map(fn ($r) => (object) [
             'student' => $students[$r->student_id] ?? null,
             'subject' => $subjects[$r->subject_id] ?? null,
+            'section' => $r->registration?->courseSection,
             'total' => (int) $r->total,
             'absent' => (int) $r->absent,
             'rate' => round($r->absent * 100 / $r->total, 1),

@@ -25,6 +25,7 @@
             <span class="small text-muted">
                 <i class="bi bi-clock me-1"></i>{{ $ann->created_at?->format('d/m/Y H:i') }}
                 @if($ann->author) &bull; {{ $ann->author->name }} @endif
+                @if($ann->courseSection) &bull; Lớp {{ $ann->courseSection->code }} @endif
             </span>
         </div>
         <div class="small text-body" style="white-space: pre-line;">{{ $ann->content }}</div>

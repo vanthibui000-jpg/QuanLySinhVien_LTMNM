@@ -13,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Đăng ký bí danh (alias) cho Middleware phân quyền Admin / Student
+        $middleware->redirectUsersTo(fn ($request) => route($request->user()->dashboardRoute()));
         $middleware->alias([
             'role' => RoleMiddleware::class,
         ]);

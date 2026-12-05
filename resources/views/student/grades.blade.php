@@ -82,6 +82,7 @@
                         <td>
                             <div class="fw-semibold text-dark">{{ $grade->subject?->name }}</div>
                             <span class="code-badge">{{ $grade->subject?->subject_code }}</span>
+                            @if($grade->courseSection)<small class="text-muted">{{ $grade->courseSection->code }}</small>@endif
                         </td>
                         <td class="text-center">{{ $grade->subject?->credits }}</td>
                         <td class="text-center">{{ $grade->attendance_score ?? '-' }}</td>

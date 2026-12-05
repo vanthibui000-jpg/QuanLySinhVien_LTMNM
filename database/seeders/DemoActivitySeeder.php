@@ -13,19 +13,18 @@ use Illuminate\Support\Facades\DB;
 /**
  * Dữ liệu hoạt động để demo: đăng ký môn, điểm danh và điểm của học kỳ đang mở.
  *
- * - Phạm vi: sinh viên các lớp CNTT01, CNTT02, CNTT03.
+ * - Phạm vi: sinh viên các lớp mẫu CNTT02 và CNTT03.
  * - Mỗi sinh viên đăng ký 5–8 môn của học kỳ đang mở, chọn ca giảng viên không trùng tiết.
  * - Khoảng 1/10 đăng ký để ở trạng thái chờ duyệt; còn lại đã duyệt.
  * - Đăng ký đã duyệt được điểm danh hằng tuần đúng thứ của ca học, từ đầu học kỳ đến hôm qua.
  *   Cứ 12 sinh viên có 1 người vắng nhiều (khoảng 30%) để hiện cảnh báo chuyên cần.
- * - Điểm: lớp CNTT01 và CNTT02 có đủ 3 cột điểm; lớp CNTT03 chưa có điểm cuối kỳ.
+ * - Điểm: lớp CNTT02 có đủ 3 cột điểm; lớp CNTT03 chưa có điểm cuối kỳ.
  *
  * Số liệu sinh ra cố định (không ngẫu nhiên), chạy lại không tạo trùng.
  */
 class DemoActivitySeeder extends Seeder
 {
-    private const CLASSES = ['CNTT01', 'CNTT02', 'CNTT03'];
-    private const FULL_GRADE_CLASSES = ['CNTT01', 'CNTT02'];
+    private const CLASSES = ['CNTT02', 'CNTT03'];
 
     public function run(): void
     {
@@ -141,7 +140,7 @@ class DemoActivitySeeder extends Seeder
                     // Điểm: chuyên cần theo tỷ lệ có mặt, giữa kỳ và cuối kỳ cố định theo sinh viên/môn
                     $attendanceScore = $total > 0 ? round(10 * (1 - $absent / $total), 1) : 10.0;
                     $midterm = round(4 + (($sIdx * 13 + $k * 29) % 60) / 10, 1);              // 4.0 .. 9.9
-                    $final = in_array($classCode, self::FULL_GRADE_CLASSES, true)
+                    $final = $classCode === 'CNTT02'
                         ? round(2.5 + (($sIdx * 11 + $k * 23) % 75) / 10, 1)                  // 2.5 .. 9.9
                         : null;
 

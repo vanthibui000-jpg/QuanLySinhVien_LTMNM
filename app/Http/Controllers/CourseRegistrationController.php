@@ -3,15 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Models\CourseRegistration;
+use App\Models\CourseRegistrationRequest;
+use App\Models\CourseSection;
+use App\Models\Grade;
 use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class CourseRegistrationController extends Controller
 {
+    private const REGISTRATION_MODES = [
+        'new' => 'Học mới',
+        'retake' => 'Học lại',
+        'improve' => 'Học cải thiện',
+    ];
+
     /* =========================================================================
      | PHẦN 1: CHỨC NĂNG DÀNH CHO QUẢN TRỊ VIÊN (ADMIN)
      | ========================================================================= */
@@ -21,12 +31,16 @@ class CourseRegistrationController extends Controller
      */
     public function adminIndex(Request $request)
     {
-        $subjects = Subject::orderBy('semester')->orderBy('subject_code')->get();
+        $subjects = Subject::whereDoesntHave('courseSections', fn ($q) => $q->operational()->whereHas('semester', fn ($term) => $term->whereColumn('hoc_ky.code', 'mon_hoc.semester')))
+            ->whereHas('semesterInfo', fn ($term) => $term->where('registration_by_section', false))
+            ->withLegacyOffering()
+            ->orderBy('semester')->orderBy('subject_code')->get();
         $students = Student::with('user')->orderBy('student_code')->get();
         $semesters = Semester::orderBy('code')->get();
         $currentSemester = $semesters->firstWhere('is_registration_open', true) ?? $semesters->first();
 
         $query = CourseRegistration::with(['student.user', 'student.classroom', 'subject'])
+            ->whereNull('course_section_id')
             ->orderBy('id', 'desc');
 
         // Lọc theo môn học
@@ -71,6 +85,9 @@ class CourseRegistrationController extends Controller
         ]);
 
         $semester = trim($data['semester']);
+        if (Semester::where('code', $semester)->where('registration_by_section', true)->exists()) {
+            return back()->withErrors(['semester' => 'Học kỳ này đăng ký theo lớp học phần.'])->withInput();
+        }
 
         // Chỉ cho phép đăng ký môn học thuộc đúng học kỳ đã chọn
         $subject = Subject::where('id', $data['subject_id'])
@@ -81,6 +98,14 @@ class CourseRegistrationController extends Controller
             return back()->withErrors([
                 'subject_id' => 'Môn học đã chọn không thuộc học kỳ ' . $semester . '.',
             ])->withInput();
+        }
+
+        if ($subject->courseSections()->operational()->whereHas('semester', fn ($q) => $q->where('code', $semester))->exists()) {
+            return back()->withErrors(['subject_id' => 'Môn này đã mở theo lớp học phần. Vui lòng chọn lớp học phần.'])->withInput();
+        }
+
+        if (! $subject->lecturer_list && $subject->curriculumEntry()->exists()) {
+            return back()->withErrors(['subject_id' => 'Môn này chưa có giảng viên hoặc ca học để đăng ký.'])->withInput();
         }
 
         $lecturerName = isset($data['lecturer_name']) ? trim((string) $data['lecturer_name']) : '';
@@ -152,6 +177,7 @@ class CourseRegistrationController extends Controller
      */
     public function updateStatus(Request $request, CourseRegistration $registration)
     {
+        abort_unless($registration->course_section_id === null, 403);
         $data = $request->validate([
             'status' => ['required', Rule::in(['pending', 'approved'])],
         ]);
@@ -173,7 +199,12 @@ class CourseRegistrationController extends Controller
      */
     public function adminDestroy(CourseRegistration $registration)
     {
-        $registration->delete();
+        abort_unless($registration->course_section_id === null, 403);
+        if (Grade::where('student_id', $registration->student_id)->where('subject_id', $registration->subject_id)
+            ->where('semester', $registration->semester)->exists()) {
+            return back()->withErrors(['delete' => 'Đăng ký đã có bảng điểm.']);
+        }
+        $registration->forceDelete();
 
         return redirect()->route('admin.registrations.index')
             ->with('success', 'Xóa bản ghi đăng ký môn học thành công!');
@@ -186,7 +217,7 @@ class CourseRegistrationController extends Controller
     /**
      * 5. Hiển thị trang đăng ký môn học của Sinh viên đang đăng nhập.
      */
-    public function studentIndex()
+    public function studentIndex(Request $request)
     {
         $student = Auth::user()->student;
 
@@ -196,20 +227,120 @@ class CourseRegistrationController extends Controller
             ]);
         }
 
-        // Chỉ lấy duy nhất 1 học kỳ hiện tại đang mở đăng ký và các môn học thuộc học kỳ đó
-        $currentSemester = Semester::open()->orderBy('code')->first();
+        $input = $request->validate([
+            'semester' => ['nullable', 'string', 'exists:hoc_ky,code'],
+            'mode' => ['nullable', Rule::in(array_keys(self::REGISTRATION_MODES))],
+            'subject' => ['nullable', 'integer', 'min:1'],
+            'section' => ['nullable', 'integer', 'min:1'],
+            'no_conflict' => ['nullable', 'boolean'],
+            'request_subject' => ['nullable', 'integer', 'exists:mon_hoc,id'],
+            'request_reason' => ['nullable', Rule::in(array_keys(CourseRegistrationRequest::REASONS))],
+        ]);
+        $semesterOptions = Semester::with('registrationPeriods')->orderBy('code')->get();
+        $activeManaged = $semesterOptions->first(fn (Semester $semester) => $semester->registration_by_section && $semester->registrationPeriodFor($student));
+        $openLegacy = $semesterOptions->first(fn (Semester $semester) => ! $semester->registration_by_section && $semester->is_registration_open);
+        $studySemester = $semesterOptions->first(fn (Semester $semester) => $semester->registration_by_section
+            && $semester->start_date && $semester->end_date && today()->betweenIncluded($semester->start_date, $semester->end_date));
+        $selectedSemester = isset($input['semester']) ? $semesterOptions->firstWhere('code', $input['semester'])
+            : ($activeManaged ?? $openLegacy ?? $studySemester ?? $semesterOptions->first(fn (Semester $semester) => $semester->registration_by_section));
+
+        if ($selectedSemester?->registration_by_section) {
+            return $this->sectionRegistration($student, $selectedSemester, $semesterOptions, $input);
+        }
+
+        $currentSemester = $selectedSemester?->is_registration_open ? $selectedSemester : null;
         $openSemesters = $currentSemester ? collect([$currentSemester]) : collect();
 
         $subjects = $currentSemester
-            ? Subject::forSemester($currentSemester->code)->orderBy('subject_code')->get()
+            ? Subject::forSemester($currentSemester->code)
+                ->withLegacyOffering()
+                ->whereDoesntHave('courseSections', fn ($q) => $q->operational()->where('semester_id', $currentSemester->id))
+                ->orderBy('subject_code')->get()
             : collect();
 
+        $sections = CourseSection::acceptingRegistrations()->with(['subject', 'semester', 'lecturer.user'])
+            ->where('semester_id', $currentSemester?->id)
+            ->withCount('approvedRegistrations')->orderBy('code')->get();
+
         $registrations = $student->courseRegistrations()
-            ->with(['subject', 'semesterInfo'])
+            ->with(['subject', 'semesterInfo', 'courseSection.lecturer.user'])
+            ->when(isset($input['semester']), fn ($query) => $query->where('semester', $selectedSemester->code))
             ->orderBy('id', 'desc')
             ->get();
 
-        return view('registrations.student_index', compact('student', 'subjects', 'registrations', 'openSemesters', 'currentSemester'));
+        return view('registrations.student_index', compact('student', 'subjects', 'sections', 'registrations', 'openSemesters', 'currentSemester', 'semesterOptions', 'selectedSemester'));
+    }
+
+    private function sectionRegistration(Student $student, Semester $semester, Collection $semesterOptions, array $input)
+    {
+        $selectedSemester = $semester;
+        $modes = self::REGISTRATION_MODES;
+        $mode = $input['mode'] ?? 'new';
+        $noConflict = (bool) ($input['no_conflict'] ?? false);
+        $period = $semester->registrationPeriodFor($student);
+        $periods = $semester->registrationPeriods->filter(fn ($entry) => $entry->enrollment_year === null || $entry->enrollment_year === $student->enrollment_year);
+        $canRegister = in_array($period?->kind, ['standard', 'supplement'], true);
+        $nextPeriod = $periods->first(fn ($entry) => in_array($entry->kind, ['standard', 'supplement'], true) && $entry->opens_at->isFuture());
+        $condition = $semester->registrationConditions()->where('student_id', $student->id)->first();
+        $registrations = $student->courseRegistrations()->where('semester', $semester->code)
+            ->with(['subject', 'courseSection.lecturer.user'])->latest('id')->get();
+        $archived = $student->courseRegistrations()->onlyTrashed()->where('semester', $semester->code)
+            ->with(['subject', 'courseSection'])->latest('deleted_at')->get();
+        $requests = CourseRegistrationRequest::where('student_id', $student->id)->where('semester_id', $semester->id)
+            ->with('subject')->latest()->get();
+        $requestSubjects = Subject::orderBy('subject_code')->get(['id', 'subject_code', 'name']);
+        $credits = $registrations->where('status', 'approved')->sum('subject.credits');
+
+        $subjects = $sections = $choices = collect();
+        $selectedSubject = $selectedChoice = null;
+
+        if ($canRegister) {
+            $scores = $student->grades()->published()->beforeSemester($semester)->whereNotNull('total_score')
+                ->selectRaw('subject_id, MAX(total_score) AS best_score')->groupBy('subject_id')->pluck('best_score', 'subject_id');
+            $knownSubjects = $scores->keys();
+            $eligibleIds = match ($mode) {
+                'retake' => $scores->filter(fn ($score) => $score < Grade::PASS_SCORE)->keys(),
+                'improve' => $scores->filter(fn ($score) => $score >= Grade::PASS_SCORE)->keys(),
+                default => $semester->subjects()->pluck('id')->merge(
+                    CourseSection::operational()->where('semester_id', $semester->id)->distinct()->pluck('subject_id')
+                )->unique()->diff($knownSubjects),
+            };
+            $currentGrades = $student->grades()->where('semester', $semester->code)->pluck('subject_id');
+            $subjects = Subject::whereKey($eligibleIds->diff($registrations->pluck('subject_id'))->diff($currentGrades)->all())
+                ->with(['prerequisites', 'curriculumEntry.electiveGroup'])
+                ->withCount(['courseSections as published_sections_count' => fn ($query) => $query->operational()->where('semester_id', $semester->id)])
+                ->orderBy('subject_code')->get();
+            $selectedSubject = isset($input['subject']) ? $subjects->find((int) $input['subject']) : null;
+            $selectedSubject ??= $subjects->first(fn (Subject $subject) => $subject->published_sections_count > 0) ?? $subjects->first();
+
+            if ($selectedSubject) {
+                $missing = $selectedSubject->prerequisites->whereNotIn('id', $scores->filter(fn ($score) => $score >= Grade::PASS_SCORE)->keys())->pluck('name');
+                $sections = CourseSection::operational()->where('semester_id', $semester->id)->where('subject_id', $selectedSubject->id)
+                    ->with('lecturer.user')->withCount('approvedRegistrations')->orderBy('code')->get()
+                    ->map(function (CourseSection $section) use ($selectedSubject, $condition, $registrations, $credits, $missing) {
+                        $conflict = $registrations->first(fn (CourseRegistration $record) => $record->overlaps($section->day_of_week, $section->start_period, $section->end_period));
+                        $state = match (true) {
+                            ! $section->canEnroll() => 'Đã đóng lớp',
+                            $section->approved_registrations_count >= $section->capacity => 'Đủ sĩ số',
+                            filled($condition?->hold_reason) => 'Đăng ký đang bị tạm khóa',
+                            $missing->isNotEmpty() => 'Thiếu tiên quyết: '.$missing->implode(', '),
+                            $conflict !== null => 'Trùng lịch với '.$conflict->subject->name,
+                            $condition?->maximum_credits !== null && $credits + $selectedSubject->credits > $condition->maximum_credits => 'Vượt giới hạn tín chỉ',
+                            default => null,
+                        };
+
+                        return ['section' => $section, 'state' => $state, 'conflict' => $conflict];
+                    });
+                $choices = $noConflict ? $sections->reject(fn ($choice) => $choice['conflict'] !== null) : $sections;
+                if (isset($input['section'])) {
+                    $selectedChoice = $choices->first(fn ($choice) => $choice['section']->id === (int) $input['section']);
+                }
+            }
+        }
+
+        return view('registrations.managed', compact('selectedSemester', 'semesterOptions', 'period', 'periods', 'canRegister', 'nextPeriod',
+            'condition', 'registrations', 'archived', 'requests', 'requestSubjects', 'credits', 'modes', 'mode', 'noConflict',
+            'subjects', 'selectedSubject', 'sections', 'choices', 'selectedChoice'));
     }
 
     /**
@@ -253,6 +384,14 @@ class CourseRegistrationController extends Controller
             return back()->withErrors([
                 'subject_id' => 'Môn học đã chọn không mở trong học kỳ ' . $semester . '.',
             ])->withInput();
+        }
+
+        if ($subject->courseSections()->operational()->whereHas('semester', fn ($q) => $q->where('code', $semester))->exists()) {
+            return back()->withErrors(['subject_id' => 'Môn này đã mở theo lớp học phần. Vui lòng chọn lớp học phần.'])->withInput();
+        }
+
+        if (! $subject->lecturer_list && $subject->curriculumEntry()->exists()) {
+            return back()->withErrors(['subject_id' => 'Môn này chưa có giảng viên hoặc ca học để đăng ký.'])->withInput();
         }
 
         $lecturerName = isset($data['lecturer_name']) ? trim((string) $data['lecturer_name']) : '';
@@ -323,6 +462,7 @@ class CourseRegistrationController extends Controller
      */
     public function studentDestroy(CourseRegistration $registration)
     {
+        abort_unless($registration->course_section_id === null, 403);
         $student = Auth::user()->student;
 
         // Đảm bảo sinh viên chỉ được phép thao tác trên bản ghi của chính mình
@@ -344,7 +484,7 @@ class CourseRegistrationController extends Controller
             ]);
         }
 
-        $registration->delete();
+        $registration->forceDelete();
 
         return redirect()->route('student.registrations.index')
             ->with('success', 'Đã hủy đăng ký môn học thành công!');

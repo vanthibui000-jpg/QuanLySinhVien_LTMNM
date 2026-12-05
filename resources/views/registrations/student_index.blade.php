@@ -52,7 +52,7 @@
             <span>Sinh viên: <strong>{{ $student->user?->name }}</strong> ({{ $student->student_code }})</span>
             <span>Lớp: <strong>{{ $student->classroom?->class_code }}</strong></span>
             <span>Khóa học: <strong>{{ $student->academic_course }} (Năm {{ $student->current_study_year }} · {{ $student->semester_range_for_cohort }})</strong></span>
-            <span>Khung tiết HUIT: <strong>12 tiết ban ngày (Sáng Tiết 1–6: 07:00–11:45 · Chiều Tiết 7–12: 12:30–17:15)</strong></span>
+            <span>Khung tiết HUIT: <strong>16 tiết (Sáng 1–6 · Chiều 7–12 · Tối 13–16)</strong></span>
         </div>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -67,6 +67,15 @@
 </div>
 
 
+@if($semesterOptions->contains('registration_by_section', true))
+    <div class="uni-card p-3 mb-3">@include('registrations.semester-picker')</div>
+@endif
+
+@include('registrations.section-offerings', [
+    'registeredSubjects' => $registrations->keyBy(fn ($registration) => $registration->semester.':'.$registration->subject_id),
+])
+
+@if($subjects->isNotEmpty())
 <!-- Form đăng ký môn học mới -->
 <div class="uni-card mb-4" id="registrationFormCard">
     <div class="uni-card-header bg-light">
@@ -207,6 +216,8 @@
 </div>
 @endif
 
+@endif
+
 <!-- Danh sách các môn học đã đăng ký -->
 <div class="uni-card overflow-hidden">
     <div class="uni-card-header">
@@ -234,6 +245,7 @@
                         <td><span class="code-badge">{{ $reg->subject?->subject_code }}</span></td>
                         <td>
                             <div class="fw-semibold text-dark">{{ $reg->subject?->name }}</div>
+                            @if($reg->courseSection)<span class="code-badge">{{ $reg->courseSection->code }}</span>@endif
                             @if($reg->display_lecturer)
                                 <div class="text-muted small">
                                     <i class="bi bi-person-workspace text-primary me-1"></i>GV: <strong>{{ $reg->display_lecturer }}</strong>
@@ -252,12 +264,12 @@
                             <x-status-badge :status="$reg->status" />
                         </td>
                         <td class="text-end">
-                            @if($reg->status === 'pending' && $reg->semesterInfo?->is_registration_open)
+                            @if($reg->status === 'pending' && ($reg->course_section_id || $reg->semesterInfo?->is_registration_open))
                                 <button type="button"
                                         class="btn btn-sm btn-outline-danger btn-delete-confirm"
                                         data-bs-toggle="modal"
                                         data-bs-target="#confirmDeleteModal"
-                                        data-action="{{ route('student.registrations.destroy', $reg) }}"
+                                        data-action="{{ route($reg->course_section_id ? 'student.sections.withdraw' : 'student.registrations.destroy', $reg) }}"
                                         data-name="đăng ký môn {{ $reg->subject?->name }} ({{ $reg->semester }})">
                                     <i class="bi bi-x-circle me-1"></i> Hủy đăng ký
                                 </button>

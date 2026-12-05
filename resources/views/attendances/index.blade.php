@@ -168,6 +168,9 @@
                             <x-status-badge :status="$att->status" />
                         </td>
                         <td class="text-end">
+                            @if($att->registration?->courseSection)
+                                <a href="{{ route('section-attendance.show', [$att->registration->courseSection, 'date' => $att->date?->toDateString()]) }}" class="btn btn-sm btn-outline-primary">Điểm danh lớp</a>
+                            @else
                             <form action="{{ route('attendances.update', $att) }}" method="POST" class="d-inline-flex align-items-center gap-1 me-1">
                                 @csrf
                                 @method('PUT')
@@ -189,6 +192,7 @@
                                     data-name="bản ghi điểm danh ngày {{ $att->date?->format('d/m/Y') }} của SV {{ $att->student?->student_code }}">
                                 <i class="bi bi-trash3"></i>
                             </button>
+                            @endif
                         </td>
                     </tr>
                 @empty

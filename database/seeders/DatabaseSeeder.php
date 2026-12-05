@@ -5,9 +5,7 @@ namespace Database\Seeders;
 use App\Models\Announcement;
 use App\Models\Classroom;
 use App\Models\Department;
-use App\Models\Student;
 use App\Models\User;
-use App\Support\StudentNumber;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -56,8 +54,10 @@ class DatabaseSeeder extends Seeder
             $classroom->update(['department_id' => $department->id]);
         }
 
-        // 1b. Khởi tạo 8 học kỳ (HK1–HK8) và 106 học phần theo chương trình khung HUIT
+        // 1b. Khởi tạo 8 học kỳ và chương trình khung CNTT.
         $this->call(CurriculumSubjectSeeder::class);
+        $this->call(CurriculumFrameworkSeeder::class);
+        $this->call(CurriculumLecturerSeeder::class);
 
         // 2. Tạo tài khoản Admin (Không tạo hồ sơ sinh viên cho Admin)
         $admin = User::firstOrCreate(
@@ -69,33 +69,10 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 3. Tạo tài khoản Student
-        $studentUser = User::firstOrCreate(
-            ['email' => 'student@gmail.com'],
-            [
-                'name' => 'Nguyễn Văn A',
-                'password' => Hash::make('Student@123'),
-                'role' => 'student',
-            ]
-        );
-
-        // 4. Tạo hồ sơ sinh viên và liên kết với tài khoản Student & Lớp học CNTT01
-        //    MSSV cấp theo tiền tố khoa CNTT (200123xxxx); chỉ tạo khi tài khoản chưa có hồ sơ
-        if (!Student::where('user_id', $studentUser->id)->exists()) {
-            Student::create([
-                'user_id' => $studentUser->id,
-                'class_id' => $classroom->id,
-                'student_code' => StudentNumber::allocate($department->id)[0],
-                'enrollment_year' => 2026,
-                'dob' => '2004-01-01',
-                'phone' => '0900000001',
-            ]);
-        }
-
-        // 4b. Tạo thêm 15 lớp CNTT (CNTT02 -> CNTT16), mỗi lớp 60 sinh viên (tổng 900 sinh viên)
+        // 3. Tạo thêm 15 lớp CNTT (CNTT02 -> CNTT16), mỗi lớp 60 sinh viên (tổng 900 sinh viên)
         $this->call(ItClassroomsAndStudentsSeeder::class);
 
-        // 4c. Dữ liệu demo: đăng ký môn, điểm danh, điểm cho lớp CNTT01–CNTT03 (bỏ qua khi chạy test)
+        // 4. Dữ liệu demo: đăng ký môn, điểm danh, điểm cho lớp CNTT02–CNTT03 (bỏ qua khi chạy test)
         $this->call(DemoActivitySeeder::class);
 
         // 5. Tạo thông báo mẫu

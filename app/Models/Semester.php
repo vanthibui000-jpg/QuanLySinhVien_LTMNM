@@ -18,6 +18,7 @@ class Semester extends Model
         'start_date',
         'end_date',
         'is_registration_open',
+        'registration_by_section',
     ];
 
     /**
@@ -29,6 +30,7 @@ class Semester extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'is_registration_open' => 'boolean',
+            'registration_by_section' => 'boolean',
         ];
     }
 
@@ -37,7 +39,35 @@ class Semester extends Model
      */
     public function scopeOpen(Builder $query): Builder
     {
-        return $query->where('is_registration_open', true);
+        return $query->where('is_registration_open', true)->where('registration_by_section', false);
+    }
+
+    public function scopePublishedRegistration(Builder $query): Builder
+    {
+        $now = now();
+
+        return $query->where(fn (Builder $terms) => $terms->open()->orWhere(fn (Builder $managed) => $managed
+            ->where('registration_by_section', true)->whereHas('registrationPeriods', fn (Builder $periods) => $periods
+                ->whereIn('kind', ['standard', 'supplement'])->where('opens_at', '<=', $now)->where('closes_at', '>', $now))));
+    }
+
+    public function registrationPeriods(): HasMany
+    {
+        return $this->hasMany(RegistrationPeriod::class)->orderBy('opens_at');
+    }
+
+    public function registrationConditions(): HasMany
+    {
+        return $this->hasMany(StudentRegistrationCondition::class);
+    }
+
+    public function registrationPeriodFor(Student $student): ?RegistrationPeriod
+    {
+        $now = now();
+
+        return $this->registrationPeriods->first(fn (RegistrationPeriod $period) =>
+            ($period->enrollment_year === null || $period->enrollment_year === $student->enrollment_year)
+            && $now->gte($period->opens_at) && $now->lt($period->closes_at));
     }
 
     /**
@@ -68,6 +98,11 @@ class Semester extends Model
     public function courseRegistrations(): HasMany
     {
         return $this->hasMany(CourseRegistration::class, 'semester', 'code');
+    }
+
+    public function courseSections(): HasMany
+    {
+        return $this->hasMany(CourseSection::class);
     }
 
     /**

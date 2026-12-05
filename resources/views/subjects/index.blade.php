@@ -83,13 +83,21 @@
                             <span class="badge bg-light text-dark border px-2 py-1">{{ $subject->credits }} tín chỉ</span>
                         </td>
                         <td>
-                            <select class="form-select form-select-sm" aria-label="Danh sách giảng viên và buổi học">
-                                @foreach($subject->lecturer_schedules as $lSched)
-                                    <option>
-                                        {{ $lSched['lecturer'] }} — {{ $lSched['day_label'] }}, {{ $lSched['period_label'] }} ({{ $lSched['time_range'] }})
-                                    </option>
-                                @endforeach
-                            </select>
+                            @php($lead = $subject->curriculumEntry?->lead_lecturer_name)
+                            @if($lead)
+                                <div class="small mb-1"><span class="text-muted">Phụ trách học phần</span> <strong>{{ $lead }}</strong></div>
+                            @endif
+                            @if($subject->curriculumEntry && !$subject->lecturer_list)
+                                <span class="small text-muted">Chưa xếp ca học</span>
+                            @else
+                                <select class="form-select form-select-sm" aria-label="Danh sách giảng viên và buổi học">
+                                    @foreach($subject->lecturer_schedules as $lSched)
+                                        <option @selected($lSched['lecturer'] === $lead)>
+                                            {{ $lSched['lecturer'] }} — {{ $lSched['day_label'] }}, {{ $lSched['period_label'] }} ({{ $lSched['time_range'] }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @endif
                         </td>
                         <td class="text-center">
                             <span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1">

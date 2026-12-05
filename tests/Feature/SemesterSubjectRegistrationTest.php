@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CourseRegistration;
+use App\Models\CurriculumSubject;
 use App\Models\Semester;
 use App\Models\Student;
 use App\Models\Subject;
@@ -21,10 +22,13 @@ class SemesterSubjectRegistrationTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
-    public function test_seeder_loads_106_curriculum_subjects_across_8_semesters_without_old_samples(): void
+    public function test_seeder_loads_113_curriculum_subjects_across_8_semesters_without_old_samples(): void
     {
         $this->assertSame(8, Semester::count());
-        $this->assertSame(106, Subject::count());
+        $this->assertSame(113, Subject::count());
+        $lecturerAssignments = CurriculumSubject::whereNotNull('lead_lecturer_name')->pluck('lead_lecturer_name');
+        $this->assertCount(113, $lecturerAssignments);
+        $this->assertSame([2 => 34, 3 => 15], $lecturerAssignments->countBy()->countBy()->sortKeys()->all());
         $this->assertDatabaseMissing('mon_hoc', ['subject_code' => 'LTMNM01']);
         $this->assertDatabaseMissing('mon_hoc', ['subject_code' => 'CSDL01']);
 
@@ -33,7 +37,7 @@ class SemesterSubjectRegistrationTest extends TestCase
             'HK2' => 21,
             'HK3' => 19,
             'HK4' => 19,
-            'HK5' => 11,
+            'HK5' => 18,
             'HK6' => 14,
             'HK7' => 9,
             'HK8' => 5,
@@ -73,7 +77,7 @@ class SemesterSubjectRegistrationTest extends TestCase
 
     public function test_student_only_sees_subjects_of_the_single_currently_open_semester(): void
     {
-        $studentUser = User::where('email', 'student@gmail.com')->firstOrFail();
+        $studentUser = Student::oldest('id')->firstOrFail()->user;
         $admin = User::where('email', 'admin@gmail.com')->firstOrFail();
 
         // Khi HK1 mở -> chỉ thấy 8 môn HK1, không thấy môn HK2
@@ -96,7 +100,7 @@ class SemesterSubjectRegistrationTest extends TestCase
 
     public function test_student_cannot_register_subject_from_another_or_closed_semester(): void
     {
-        $studentUser = User::where('email', 'student@gmail.com')->firstOrFail();
+        $studentUser = Student::oldest('id')->firstOrFail()->user;
         $hk1Subject = Subject::where('subject_code', '0101101923')->firstOrFail();
         $hk2Subject = Subject::where('subject_code', '0101003158')->firstOrFail();
 
@@ -166,12 +170,15 @@ class SemesterSubjectRegistrationTest extends TestCase
 
     public function test_subjects_have_huit_period_schedules_and_lecturers_and_registration_saves_chosen_lecturer(): void
     {
-        $studentUser = User::where('email', 'student@gmail.com')->firstOrFail();
+        $studentUser = Student::oldest('id')->firstOrFail()->user;
 
-        // Kiểm tra toàn bộ 106 môn học đều có giảng viên và khung tiết hợp lệ theo ngày 12 tiết HUIT:
+        // Kiểm tra các môn đã có ca giảng viên theo ngày 12 tiết HUIT:
         // - Môn lý thuyết (practice_hours == 0): 1 buổi 3 tiết
         // - Môn thực hành (practice_hours > 0): 1 buổi 5 tiết hoặc 6 tiết tùy tín chỉ
-        foreach (Subject::all() as $subject) {
+        $offerings = Subject::withLegacyOffering()->get();
+        $this->assertCount(106, $offerings);
+
+        foreach ($offerings as $subject) {
             $this->assertGreaterThanOrEqual(6, count($subject->lecturer_list), "Expected at least 6 lecturers on {$subject->subject_code}");
             $slotKeys = array_map(
                 fn ($s) => $s['day_of_week'] . '-' . $s['start_period'] . '-' . $s['end_period'],
@@ -276,7 +283,7 @@ class SemesterSubjectRegistrationTest extends TestCase
     public function test_seeder_creates_15_additional_it_classrooms_with_60_students_each(): void
     {
         $this->assertSame(16, \App\Models\Classroom::count());
-        $this->assertSame(901, Student::count());
+        $this->assertSame(900, Student::count());
 
         for ($i = 2; $i <= 16; $i++) {
             $code = 'CNTT' . str_pad((string) $i, 2, '0', STR_PAD_LEFT);
@@ -284,5 +291,42 @@ class SemesterSubjectRegistrationTest extends TestCase
             $this->assertNotNull($classroom, "Missing classroom {$code}");
             $this->assertSame(60, $classroom->students()->count(), "Expected 60 students in {$code}");
         }
+    }
+
+    public function test_curriculum_caps_progress_per_group_and_tracks_defense_and_physical_education_separately(): void
+    {
+        $student = Student::oldest('id')->firstOrFail();
+        $passedCodes = ['0101002298', '0101001657', '0101001704', '0101101964', '0101100997', '0101101034'];
+
+        foreach (Subject::whereIn('subject_code', $passedCodes)->get() as $subject) {
+            $student->grades()->create([
+                'subject_id' => $subject->id,
+                'semester' => $subject->semester,
+                'attendance_score' => 8,
+                'midterm_score' => 8,
+                'final_score' => 8,
+            ]);
+        }
+
+        $this->actingAs($student->user)->get(route('student.curriculum.index', ['semester' => 5]))
+            ->assertOk()->assertSee('7 / 151 TC')->assertSee('2 / 125 TC')->assertSee('5 / 26 TC')
+            ->assertSee('0101100997')->assertSee('0101101966')->assertSee('Đạt 3 / 3 TC')->assertSee('Đạt 2 / 3 TC');
+
+        $this->get(route('student.curriculum.index', ['semester' => 2]))
+            ->assertOk()->assertSee('Đạt 2 / 2 TC')->assertSee('Tính riêng')->assertSee('0 / 16 TC đạt');
+    }
+
+    public function test_curriculum_course_without_an_assigned_lecturer_is_not_available_for_legacy_registration(): void
+    {
+        $student = Student::oldest('id')->firstOrFail();
+        $subject = Subject::where('subject_code', '0101100997')->firstOrFail();
+        Semester::closeOthers();
+        Semester::where('code', 'HK5')->update(['is_registration_open' => true]);
+
+        $this->actingAs($student->user)->get(route('student.registrations.index'))
+            ->assertOk()->assertDontSee('0101100997');
+        $this->post(route('student.registrations.store'), ['subject_id' => $subject->id, 'semester' => 'HK5'])
+            ->assertSessionHasErrors('subject_id');
+        $this->assertDatabaseMissing('dang_ky_mon_hoc', ['subject_id' => $subject->id]);
     }
 }

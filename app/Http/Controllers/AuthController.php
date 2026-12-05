@@ -12,15 +12,17 @@ class AuthController extends Controller
     /**
      * 1. Hiển thị giao diện đăng nhập.
      */
-    public function showLoginForm()
+    public function showLoginForm(Request $request)
     {
         // Học kỳ đang mở đăng ký (nếu có) để hiển thị ở trang đăng nhập
-        $openSemester = Semester::open()->orderByDesc('start_date')->first();
+        $openSemester = Semester::publishedRegistration()->orderByDesc('start_date')->first();
 
         // Tiêu đề thông báo mới nhất cho dải chữ chạy
-        $tickerTitles = Announcement::latestFirst()->take(3)->pluck('title');
+        $tickerTitles = Announcement::whereNull('course_section_id')->latestFirst()->take(3)->pluck('title');
 
-        return view('auth.login', compact('openSemester', 'tickerTitles'));
+        $quickLoginRoles = array_keys($this->localQuickLoginAccounts($request));
+
+        return view('auth.login', compact('openSemester', 'tickerTitles', 'quickLoginRoles'));
     }
 
     /**
@@ -28,37 +30,53 @@ class AuthController extends Controller
      */
     public function login(Request $request)
     {
-        // Validate dữ liệu đầu vào ở phía Server
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ], [
-            'email.required' => 'Vui lòng nhập địa chỉ email.',
-            'email.email' => 'Địa chỉ email không đúng định dạng.',
-            'password.required' => 'Vui lòng nhập mật khẩu.',
-        ]);
+        $quickLogin = $request->has('quick_login');
+        if ($quickLogin) {
+            $accounts = $this->localQuickLoginAccounts($request);
+            $role = $request->input('quick_login');
+            abort_unless(is_string($role) && isset($accounts[$role]), 404);
 
-        $remember = $request->boolean('remember');
+            $credentials = $accounts[$role] + ['role' => $role];
+        } else {
+            $credentials = $request->validate([
+                'email' => ['required', 'email'],
+                'password' => ['required', 'string'],
+            ], [
+                'email.required' => 'Vui lòng nhập địa chỉ email.',
+                'email.email' => 'Địa chỉ email không đúng định dạng.',
+                'password.required' => 'Vui lòng nhập mật khẩu.',
+            ]);
+        }
 
         // Thử xác thực với bảng tai_khoan thông qua Eloquent User Model
-        if (Auth::attempt($credentials, $remember)) {
+        if (Auth::attempt($credentials, ! $quickLogin && $request->boolean('remember'))) {
             // Tạo lại session ID để bảo mật (chống Session Fixation)
             $request->session()->regenerate();
 
             $user = Auth::user();
 
-            // Điều hướng theo quyền của tài khoản
-            if ($user->role === 'admin') {
-                return redirect()->intended(route('admin.dashboard'));
-            }
+            return redirect()->intended(route($user->dashboardRoute()));
+        }
 
-            return redirect()->intended(route('student.dashboard'));
+        if ($quickLogin) {
+            return back()->withErrors(['quick_login' => 'Không thể đăng nhập nhanh bằng tài khoản này.']);
         }
 
         // Nếu sai thông tin đăng nhập, quay lại form kèm thông báo lỗi và giữ lại email
         return back()->withErrors([
             'email' => 'Email hoặc mật khẩu không chính xác.',
         ])->onlyInput('email');
+    }
+
+    private function localQuickLoginAccounts(Request $request): array
+    {
+        if (! app()->isLocal()
+            || ! in_array($request->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true)
+            || ! in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true)) {
+            return [];
+        }
+
+        return array_filter(config('auth.local_quick_login'), fn (array $account) => filled($account['email']) && filled($account['password']));
     }
 
     /**

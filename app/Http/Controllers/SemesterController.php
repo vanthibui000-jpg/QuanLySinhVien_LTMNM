@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CourseSection;
 use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,25 +27,20 @@ class SemesterController extends Controller
      */
     public function create()
     {
-        return view('semesters.form', ['semester' => new Semester()]);
+        return view('semesters.form', ['semester' => new Semester(['registration_by_section' => true])]);
     }
 
     /**
-     * 3. Lưu học kỳ mới. Nếu bật mở đăng ký thì tự động khóa các học kỳ khác.
+     * 3. Lưu học kỳ mới và chuyển sang cấu hình các đợt đăng ký.
      */
     public function store(Request $request)
     {
         $data = $this->validated($request);
 
-        DB::transaction(function () use ($data) {
-            if ($data['is_registration_open']) {
-                Semester::closeOthers();
-            }
+        $data['is_registration_open'] = false;
+        $semester = Semester::create($data + ['registration_by_section' => true]);
 
-            Semester::create($data);
-        });
-
-        return redirect()->route('semesters.index')->with('success', 'Thêm học kỳ thành công!');
+        return redirect()->route('semester-registration.edit', $semester)->with('success', 'Đã thêm học kỳ. Cấu hình các đợt đăng ký tại đây.');
     }
 
     /**
@@ -61,6 +57,9 @@ class SemesterController extends Controller
     public function update(Request $request, Semester $semester)
     {
         $data = $this->validated($request, $semester);
+        if ($semester->registration_by_section) {
+            $data['is_registration_open'] = false;
+        }
 
         DB::transaction(function () use ($data, $semester) {
             if ($data['is_registration_open']) {
@@ -79,6 +78,9 @@ class SemesterController extends Controller
      */
     public function toggleRegistration(Semester $semester)
     {
+        if ($semester->registration_by_section) {
+            return redirect()->route('semester-registration.edit', $semester);
+        }
         $willOpen = !$semester->is_registration_open;
 
         DB::transaction(function () use ($semester, $willOpen) {
@@ -99,7 +101,9 @@ class SemesterController extends Controller
      */
     public function destroy(Semester $semester)
     {
-        if ($semester->subjects()->exists() || $semester->courseRegistrations()->exists() || $semester->grades()->exists()) {
+        if (CourseSection::where('semester_id', $semester->id)->exists() || $semester->subjects()->exists()
+            || $semester->courseRegistrations()->withTrashed()->exists() || $semester->grades()->exists()
+            || \App\Models\CourseRegistrationRequest::where('semester_id', $semester->id)->exists()) {
             return back()->withErrors([
                 'delete' => 'Không thể xóa học kỳ này vì đang có môn học, dữ liệu đăng ký môn học hoặc điểm.',
             ]);

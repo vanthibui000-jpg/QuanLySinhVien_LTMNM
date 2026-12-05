@@ -19,6 +19,9 @@
     @include('partials.toast')
 
     @auth
+        @php
+            $sidebarLabel = auth()->user()->role === 'lecturer' ? 'Nghiệp vụ giảng viên' : 'Điều hướng chính';
+        @endphp
         <div class="uni-wrapper">
             <!-- 1. SIDEBAR DESKTOP -->
             <aside class="uni-sidebar" id="desktopSidebar">
@@ -30,7 +33,7 @@
                     </div>
                 </a>
 
-                <nav class="sidebar-nav">
+                <nav class="sidebar-nav" aria-label="{{ $sidebarLabel }}">
                     @include('partials.sidebar-menu')
                 </nav>
 
@@ -46,10 +49,10 @@
                             <span class="brand-subtitle">ĐH Công Thương TP.HCM</span>
                         </div>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng menu điều hướng"></button>
                 </div>
                 <div class="offcanvas-body p-2 d-flex flex-column">
-                    <nav class="sidebar-nav">
+                    <nav class="sidebar-nav" aria-label="{{ $sidebarLabel }}">
                         @include('partials.sidebar-menu')
                     </nav>
                 </div>
@@ -58,9 +61,13 @@
             <!-- 3. KHU VỰC NỘI DUNG CHÍNH (TOPBAR + MAIN) -->
             <div class="uni-main">
                 @php
-                    // Số liệu thông báo thực tế từ Database hiển thị trên Topbar
+                    $role = auth()->user()->role;
+                    $roleLabel = ['admin' => 'Quản trị viên', 'lecturer' => 'Giảng viên', 'student' => 'Sinh viên'][$role];
+                    $lecturer = $role === 'lecturer' ? auth()->user()->lecturer : null;
                     if (auth()->user()->role === 'admin') {
                         $topbarPendingCount = \App\Models\CourseRegistration::where('status', 'pending')->count();
+                    } elseif ($role === 'lecturer') {
+                        $topbarPendingCount = $lecturer?->courseSections()->whereIn('grade_status', ['review', 'approved'])->count() ?? 0;
                     } else {
                         $studentModel = auth()->user()->student;
                         $topbarPendingCount = $studentModel
@@ -78,7 +85,7 @@
                         </button>
 
                         <!-- Nút mở Offcanvas trên Mobile -->
-                        <button type="button" class="topbar-icon-btn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">
+                        <button type="button" class="topbar-icon-btn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-controls="mobileSidebar" aria-label="Mở menu điều hướng">
                             <i class="bi bi-list fs-5"></i>
                         </button>
 
@@ -144,12 +151,15 @@
                                                     <div class="text-muted" style="font-size: 0.78rem;">Nhấn để kiểm tra và phê duyệt ngay.</div>
                                                 </div>
                                             </a>
+                                            <a class="d-block mt-2" href="{{ route('course-sections.index', ['pending' => 1]) }}">Xem lớp học phần có đăng ký chờ duyệt</a>
                                         @else
                                             <div class="text-muted text-center py-2">
                                                 <i class="bi bi-check2-all text-success fs-5 d-block mb-1"></i>
                                                 Không có yêu cầu đăng ký nào tồn đọng.
                                             </div>
                                         @endif
+                                    @elseif($role === 'lecturer')
+                                        <a href="{{ route('lecturer.dashboard') }}" class="text-decoration-none">Có {{ $topbarPendingCount }} bảng điểm đang chờ duyệt hoặc công bố.</a>
                                     @else
                                         <a href="{{ route('student.registrations.index') }}" class="text-decoration-none text-dark d-flex align-items-start gap-2">
                                             <i class="bi bi-journal-bookmark text-primary fs-5"></i>
@@ -168,7 +178,7 @@
                         <!-- Nhãn phân quyền -->
                         <span class="badge rounded-pill {{ auth()->user()->role === 'admin' ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-success-subtle text-success border border-success-subtle' }} px-3 py-2 d-none d-sm-inline-block">
                             <i class="bi {{ auth()->user()->role === 'admin' ? 'bi-shield-lock-fill' : 'bi-person-check-fill' }} me-1"></i>
-                            {{ auth()->user()->role === 'admin' ? 'Admin' : 'Student' }}
+                            {{ $roleLabel }}
                         </span>
 
                         <!-- Tài khoản & Đăng xuất -->
@@ -192,6 +202,12 @@
                                     <li>
                                         <a class="dropdown-item small" href="{{ route('admin.dashboard') }}">
                                             <i class="bi bi-speedometer2 me-2 text-primary"></i>Bảng điều khiển
+                                        </a>
+                                    </li>
+                                @elseif($role === 'lecturer')
+                                    <li>
+                                        <a class="dropdown-item small" href="{{ route('lecturer.dashboard') }}">
+                                            <i class="bi bi-calendar3-week me-2 text-primary" aria-hidden="true"></i>Lịch dạy
                                         </a>
                                     </li>
                                 @else
@@ -224,9 +240,6 @@
                 <footer class="bg-white border-top py-3 px-4 text-center text-sm-start d-sm-flex justify-content-between align-items-center text-muted small">
                     <div>
                         <strong class="footer-brand">Cổng Đào tạo</strong> &copy; {{ date('Y') }}, Trường Đại học Công Thương TP.HCM
-                    </div>
-                    <div class="d-none d-sm-block">
-                        Laravel 12 và Bootstrap 5.3
                     </div>
                 </footer>
             </div>
@@ -274,17 +287,26 @@
                     const actionUrl = button.getAttribute('data-action');
                     const itemName = button.getAttribute('data-name') || 'bản ghi này';
                     deleteForm.setAttribute('action', actionUrl);
-                    deleteMessage.innerHTML = 'Bạn có chắc chắn muốn xóa <strong>' + itemName + '</strong> không?';
+                    const item = document.createElement('strong');
+                    item.textContent = itemName;
+                    deleteMessage.replaceChildren('Bạn có chắc chắn muốn xóa ', item, ' không?');
                 });
             }
 
             // 4. Hiệu ứng Loading State khi submit các form POST/PUT/PATCH/DELETE để tránh bấm đúp
             document.querySelectorAll('form').forEach(function (formEl) {
-                formEl.addEventListener('submit', function () {
+                formEl.addEventListener('submit', function (event) {
                     const method = (formEl.getAttribute('method') || 'GET').toUpperCase();
                     if (method === 'POST') {
-                        const submitBtn = formEl.querySelector('button[type="submit"]');
+                        const submitBtn = event.submitter || formEl.querySelector('button[type="submit"]');
                         if (submitBtn && !submitBtn.disabled) {
+                            if (event.submitter?.name) {
+                                const action = document.createElement('input');
+                                action.type = 'hidden';
+                                action.name = event.submitter.name;
+                                action.value = event.submitter.value;
+                                formEl.append(action);
+                            }
                             submitBtn.disabled = true;
                             const originalText = submitBtn.innerHTML;
                             submitBtn.setAttribute('data-original-html', originalText);

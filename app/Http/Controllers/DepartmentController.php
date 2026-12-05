@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Department;
+use App\Models\Lecturer;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -69,6 +70,10 @@ class DepartmentController extends Controller
      */
     public function destroy(Department $department)
     {
+        if (Lecturer::where('department_id', $department->id)->exists()) {
+            return back()->withErrors(['delete' => 'Khoa đang có hồ sơ giảng viên.']);
+        }
+
         if ($department->classrooms()->exists()) {
             return back()->withErrors([
                 'delete' => 'Không thể xóa khoa này vì vẫn còn lớp học trực thuộc.',

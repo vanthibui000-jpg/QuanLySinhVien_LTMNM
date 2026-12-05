@@ -5,7 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Subject extends Model
 {
@@ -99,6 +101,23 @@ class Subject extends Model
             'start_period' => 'integer',
             'end_period' => 'integer',
         ];
+    }
+
+    public function curriculumEntry(): HasOne
+    {
+        return $this->hasOne(CurriculumSubject::class);
+    }
+
+    public function prerequisites(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'hoc_phan_tien_quyet', 'subject_id', 'prerequisite_id');
+    }
+
+    public function scopeWithLegacyOffering(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $offerings) => $offerings
+            ->where('lecturers', '<>', '')
+            ->orWhereDoesntHave('curriculumEntry'));
     }
 
     public static function dayLabelFor(int $dayOfWeek): string
@@ -336,6 +355,11 @@ class Subject extends Model
      * Quan hệ 1-N: Một môn học có nhiều lượt đăng ký môn học (CourseRegistration).
      * Khóa ngoại trên bảng dang_ky_mon_hoc: subject_id.
      */
+    public function courseSections(): HasMany
+    {
+        return $this->hasMany(CourseSection::class);
+    }
+
     public function courseRegistrations(): HasMany
     {
         return $this->hasMany(CourseRegistration::class, 'subject_id', 'id');

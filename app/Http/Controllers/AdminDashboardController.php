@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Classroom;
 use App\Models\CourseRegistration;
+use App\Models\CourseSection;
 use App\Models\Student;
 use App\Models\Subject;
 
@@ -22,6 +23,7 @@ class AdminDashboardController extends Controller
         $totalSubjects = Subject::count();
         $pendingRegistrations = CourseRegistration::where('status', 'pending')->count();
         $approvedRegistrations = CourseRegistration::where('status', 'approved')->count();
+        $pendingGradebooks = CourseSection::where('grade_status', 'review')->count();
 
         // 2. Thống kê điểm danh toàn trường (Có mặt, Đi muộn, Vắng mặt & Tỷ lệ chuyên cần)
         $presentCount = Attendance::where('status', 'present')->count();
@@ -42,7 +44,7 @@ class AdminDashboardController extends Controller
         $chartClassCounts = $classroomsData->pluck('students_count')->values();
 
         // 4. Danh sách đăng ký môn học mới nhất (Eager loading tránh N+1)
-        $recentRegistrations = CourseRegistration::with(['student.user', 'student.classroom', 'subject'])
+        $recentRegistrations = CourseRegistration::with(['student.user', 'student.classroom', 'subject', 'courseSection'])
             ->latest('id')
             ->take(5)
             ->get();
@@ -59,6 +61,7 @@ class AdminDashboardController extends Controller
             'totalClassrooms',
             'totalSubjects',
             'pendingRegistrations',
+            'pendingGradebooks',
             'approvedRegistrations',
             'presentCount',
             'lateCount',

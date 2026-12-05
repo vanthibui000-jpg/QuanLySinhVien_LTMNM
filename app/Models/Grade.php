@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -23,6 +24,8 @@ class Grade extends Model
         'student_id',
         'subject_id',
         'semester',
+        'course_section_id',
+        'course_registration_id',
         'attendance_score',
         'midterm_score',
         'final_score',
@@ -151,6 +154,25 @@ class Grade extends Model
     /**
      * Quan hệ N-1: Bản ghi điểm thuộc về một sinh viên (Student).
      */
+    public function courseSection(): BelongsTo
+    {
+        return $this->belongsTo(CourseSection::class);
+    }
+
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->where(function (Builder $visible) {
+            $visible->whereNull('course_section_id')
+                ->orWhereHas('courseSection', fn (Builder $section) => $section->where('grade_status', 'published'));
+        });
+    }
+
+    public function scopeBeforeSemester(Builder $query, Semester $semester): Builder
+    {
+        return $query->where('semester', '<>', $semester->code)
+            ->when($semester->start_date, fn ($query, $date) => $query->whereHas('semesterInfo', fn ($term) => $term->where('start_date', '<', $date)));
+    }
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class, 'student_id', 'id');

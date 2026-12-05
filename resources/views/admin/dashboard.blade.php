@@ -25,6 +25,9 @@
         <a href="{{ route('subjects.create') }}" class="btn btn-outline-primary btn-sm px-3 bg-white">
             <i class="bi bi-journal-plus me-1"></i> Thêm Môn học
         </a>
+        <a href="{{ route('course-sections.index') }}" class="btn btn-outline-primary btn-sm px-3 bg-white">
+            <i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i> Lớp học phần
+        </a>
         <a href="{{ route('attendances.create') }}" class="btn btn-outline-primary btn-sm px-3 bg-white">
             <i class="bi bi-calendar2-check me-1"></i> Điểm danh ngay
         </a>
@@ -133,6 +136,12 @@
     </div>
 </div>
 
+@if($pendingGradebooks > 0)
+    <div class="alert alert-primary mb-4">
+        <a class="alert-link" href="{{ route('course-sections.index', ['grade_status' => 'review']) }}">{{ $pendingGradebooks }} bảng điểm lớp học phần chờ duyệt</a>
+    </div>
+@endif
+
 <!-- 3. Danh sách đăng ký mới nhất & Hoạt động điểm danh gần đây -->
 <div class="row g-4">
     <div class="col-lg-7">
@@ -167,7 +176,11 @@
                                 </td>
                                 <td>
                                     <div class="fw-semibold text-dark">{{ $reg->subject?->name }}</div>
-                                    <small class="text-muted">{{ $reg->subject?->subject_code }} ({{ $reg->subject?->credits }} TC)</small>
+                                    @if($reg->courseSection)
+                                        <a class="small" href="{{ route('course-sections.show', $reg->courseSection) }}">{{ $reg->courseSection->code }}</a>
+                                    @else
+                                        <small class="text-muted">{{ $reg->subject?->subject_code }} ({{ $reg->subject?->credits }} TC)</small>
+                                    @endif
                                 </td>
                                 <td class="text-center small fw-semibold">{{ $reg->semester }}</td>
                                 <td class="text-center">
